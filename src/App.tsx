@@ -103,6 +103,21 @@ function LoadingPage() {
   )
 }
 
+const credentialErrorCodes = new Set([
+  'auth/invalid-credential',
+  'auth/wrong-password',
+  'auth/user-not-found',
+  'auth/invalid-email',
+  'auth/user-disabled',
+])
+
+function getFirebaseErrorCode(error: unknown): string | null {
+  if (typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string') {
+    return error.code
+  }
+  return null
+}
+
 function LoginPage() {
   const { t } = useTranslation()
   const { session, sessionError, signIn } = useAuth()
@@ -131,9 +146,17 @@ function LoginPage() {
     try {
       await signIn(email.trim(), password)
       clearLoginFailures(email)
-    } catch {
-      const locked = recordFailedLogin(email)
-      setErrorKey(locked ? 'auth.locked' : 'auth.error')
+    } catch (error) {
+      const errorCode = getFirebaseErrorCode(error)
+      if (errorCode === 'auth/too-many-requests') {
+        setErrorKey('auth.locked')
+      } else if (errorCode === null || credentialErrorCodes.has(errorCode)) {
+        const locked = recordFailedLogin(email)
+        setErrorKey(locked ? 'auth.locked' : 'auth.error')
+      } else {
+        console.error('Firebase sign-in failed:', error)
+        setErrorKey('common.error')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -309,7 +332,7 @@ function DisclaimerGate() {
 }
 
 function RequireSession() {
-  const { session, loading, sessionError } = useAuth()
+  const { session, loading, sessionError, signOut } = useAuth()
   const location = useLocation()
   const { t } = useTranslation()
 
@@ -318,6 +341,9 @@ function RequireSession() {
     return (
       <main className="centered-page">
         <p className="alert alert-error">{t('auth.invalidSession')}</p>
+        <button className="button button-primary" type="button" onClick={() => void signOut()}>
+          {t('nav.logout')}
+        </button>
       </main>
     )
   }

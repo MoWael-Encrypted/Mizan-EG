@@ -12,7 +12,10 @@
     "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts scripts/firestore.rules.test.ts\"",
     "emulators": "firebase emulators:start --only auth,firestore",
     "seed": "tsx scripts/seed.ts",
-    "emulators:seed": "firebase emulators:exec --only auth,firestore \"npm run seed\""
+    "seed:market": "tsx scripts/seed-market.ts",
+    "emulators:seed": "firebase emulators:exec --only auth,firestore \"npm run seed\"",
+    "provision:user": "tsx scripts/provision-user.ts",
+    "provision:roles": "tsx scripts/provision-roles.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.13",

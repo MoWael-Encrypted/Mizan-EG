@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidDistrictForGovernorate, isValidGovernorate } from '../data/egyptLocations'
 import { buildingTypes, propertyTypes, usageTypes } from './types'
 
 const enumWithArray = <T extends readonly [string, ...string[]]>(values: T) =>
@@ -33,6 +34,19 @@ export const propertyFormSchema = z.object({
     hotel: ['hotel'],
     land: ['vacantLand'],
   } satisfies Record<(typeof propertyTypes)[number], string[]>
+  if (!isValidGovernorate(property.governorate)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['governorate'],
+      message: 'invalidGovernorate',
+    })
+  } else if (!isValidDistrictForGovernorate(property.governorate, property.district)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['district'],
+      message: 'invalidDistrict',
+    })
+  }
   if (!allowedBuildingTypes[property.type].includes(property.buildingType)) {
     context.addIssue({
       code: 'custom',

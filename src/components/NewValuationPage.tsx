@@ -1,8 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
+import {
+  egyptGovernorates,
+  getGovernorateByValue,
+  isValidDistrictForGovernorate,
+} from '../data/egyptLocations'
 import {
   propertyTypes,
   usageTypes,
@@ -16,6 +21,7 @@ import {
 import { useAuth } from '../auth/context'
 import { createValuation } from '../services/valuation'
 import { LocationPicker } from './LocationPicker'
+import { SearchableSelect, type SearchableSelectOption } from './SearchableSelect'
 
 const amenityOptions = ['elevator', 'parking', 'garden', 'security'] as const
 const buildingTypesByProperty = {
@@ -27,8 +33,14 @@ const buildingTypesByProperty = {
   land: ['vacantLand'],
 } satisfies Record<PropertyType, BuildingType[]>
 
+const districtGovernorateMap = new Map(
+  egyptGovernorates.flatMap((governorate) =>
+    governorate.districts.map((district) => [district.value, governorate.value] as const),
+  ),
+)
+
 export function NewValuationPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { session } = useAuth()
   const navigate = useNavigate()
   const [serverError, setServerError] = useState(false)
@@ -64,6 +76,8 @@ export function NewValuationPage() {
 
   const watchedLat = watch('lat')
   const watchedLng = watch('lng')
+  const watchedGovernorate = watch('governorate')
+  const watchedDistrict = watch('district')
   const propertyType = watch('type')
   const buildingTypeOptions = buildingTypesByProperty[propertyType]
   const hasPinnedLocation =
@@ -71,6 +85,53 @@ export function NewValuationPage() {
   const selectedPosition: [number, number] | null = hasPinnedLocation
     ? [watchedLat, watchedLng]
     : null
+  const isEnglish = i18n.resolvedLanguage?.startsWith('en') ?? false
+
+  const governorateOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      egyptGovernorates.map((governorate) => ({
+        value: governorate.value,
+        label: isEnglish ? governorate.nameEn : governorate.nameAr,
+        searchText: `${governorate.nameAr} ${governorate.nameEn}`,
+      })),
+    [isEnglish],
+  )
+
+  const districtOptions = useMemo<SearchableSelectOption[]>(() => {
+    const selectedGovernorate = getGovernorateByValue(watchedGovernorate)
+    if (selectedGovernorate) {
+      return selectedGovernorate.districts.map((district) => ({
+        value: district.value,
+        label: isEnglish ? district.nameEn : district.nameAr,
+        searchText: `${district.nameAr} ${district.nameEn}`,
+      }))
+    }
+    return egyptGovernorates.flatMap((governorate) =>
+      governorate.districts.map((district) => ({
+        value: district.value,
+        label: isEnglish ? district.nameEn : district.nameAr,
+        searchText: `${district.nameAr} ${district.nameEn} ${governorate.nameAr} ${governorate.nameEn}`,
+        hint: isEnglish ? governorate.nameEn : governorate.nameAr,
+      })),
+    )
+  }, [isEnglish, watchedGovernorate])
+
+  function handleGovernorateChange(nextGovernorate: string) {
+    setValue('governorate', nextGovernorate, { shouldValidate: true, shouldDirty: true })
+    if (!nextGovernorate || !isValidDistrictForGovernorate(nextGovernorate, watchedDistrict)) {
+      setValue('district', '', { shouldValidate: Boolean(watchedDistrict), shouldDirty: true })
+    }
+  }
+
+  function handleDistrictChange(nextDistrict: string) {
+    setValue('district', nextDistrict, { shouldValidate: true, shouldDirty: true })
+    if (nextDistrict && !watchedGovernorate) {
+      const parentGovernorate = districtGovernorateMap.get(nextDistrict)
+      if (parentGovernorate) {
+        setValue('governorate', parentGovernorate, { shouldValidate: true, shouldDirty: true })
+      }
+    }
+  }
 
   async function onSubmit(values: PropertyFormValues) {
     if (!session) return
@@ -79,7 +140,8 @@ export function NewValuationPage() {
     try {
       const valuationId = await createValuation(values, session.user.uid, session.entity)
       navigate(`/valuation/${valuationId}`)
-    } catch {
+    } catch (error) {
+      console.error('Valuation calculation failed:', error)
       setServerError(true)
     } finally {
       setSubmitting(false)
@@ -101,16 +163,28 @@ export function NewValuationPage() {
         <fieldset className="form-section">
           <legend>{t('property.location')}</legend>
           <div className="form-grid">
-            <label className="field">
-              <span>{t('property.governorate')}</span>
-              <input {...register('governorate')} autoComplete="address-level1" />
-              {errors.governorate && <small className="field-error">{t('property.required')}</small>}
-            </label>
-            <label className="field">
-              <span>{t('property.district')}</span>
-              <input {...register('district')} autoComplete="address-level2" />
-              {errors.district && <small className="field-error">{t('property.required')}</small>}
-            </label>
+            <SearchableSelect
+              label={t('property.governorate')}
+              value={watchedGovernorate}
+              options={governorateOptions}
+              placeholder={t('property.governoratePlaceholder')}
+              emptyText={t('property.locationNoResults')}
+              clearLabel={t('property.clearLocation')}
+              error={errors.governorate ? t('property.required') : undefined}
+              onChange={handleGovernorateChange}
+            />
+            <input type="hidden" {...register('governorate')} />
+            <SearchableSelect
+              label={t('property.district')}
+              value={watchedDistrict}
+              options={districtOptions}
+              placeholder={t('property.districtPlaceholder')}
+              emptyText={t('property.locationNoResults')}
+              clearLabel={t('property.clearLocation')}
+              error={errors.district ? t('property.required') : undefined}
+              onChange={handleDistrictChange}
+            />
+            <input type="hidden" {...register('district')} />
             <label className="field field-wide">
               <span>{t('property.street')}</span>
               <input {...register('street')} autoComplete="street-address" />

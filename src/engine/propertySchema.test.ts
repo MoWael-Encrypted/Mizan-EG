@@ -52,4 +52,14 @@ describe('propertyFormSchema', () => {
     if (result.success) return
     expect(result.error.issues.some((issue) => issue.path.includes('buildingType'))).toBe(true)
   })
+
+  it('requires standardized governorate and matching district names', () => {
+    expect(propertyFormSchema.safeParse(validProperty).success).toBe(true)
+    expect(
+      propertyFormSchema.safeParse({ ...validProperty, governorate: 'UnknownGov' }).success,
+    ).toBe(false)
+    expect(
+      propertyFormSchema.safeParse({ ...validProperty, district: '6th of October' }).success,
+    ).toBe(false)
+  })
 })

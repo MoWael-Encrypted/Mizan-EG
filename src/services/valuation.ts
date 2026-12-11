@@ -231,16 +231,30 @@ async function loadListings(subject: SubjectProperty): Promise<ComparableListing
   return [...found.values()]
 }
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map(stripUndefined) as T
+  }
+  if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
+    const cleaned: Record<string, unknown> = {}
+    for (const [key, entry] of Object.entries(value)) {
+      if (entry !== undefined) cleaned[key] = stripUndefined(entry)
+    }
+    return cleaned as T
+  }
+  return value
+}
+
 function serializeCalculation(result: ValuationCalculation): Record<string, unknown> {
-  if (result.status === 'insufficient_data') return { ...result }
-  return {
+  if (result.status === 'insufficient_data') return stripUndefined({ ...result })
+  return stripUndefined({
     ...result,
     latestObservedAt: result.latestObservedAt.toISOString(),
     comparables: result.comparables.map((item) => ({
       ...item,
       observedAt: item.observedAt.toISOString(),
     })),
-  }
+  })
 }
 
 function serializeResult(result: DualValuationCalculation): Record<string, unknown> {
@@ -264,11 +278,10 @@ export async function createValuation(
   const batch = writeBatch(db)
   const propertyRef = doc(collection(db, 'properties'))
   const valuationRef = doc(collection(db, 'valuations'))
-  const propertyFields = { ...values }
-  const propertySnapshot = {
-    ...propertyFields,
+  const propertySnapshot = stripUndefined({
+    ...values,
     zoneId: subject.zoneId ?? null,
-  }
+  })
   const propertyRecord = {
     ...propertySnapshot,
     createdBy: userId,

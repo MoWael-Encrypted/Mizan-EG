@@ -44,8 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const token = await getIdTokenResult(user)
-        const roleClaim = token.claims.role
+        let token = await getIdTokenResult(user)
+        let roleClaim = token.claims.role
+        if (!isRole(roleClaim)) {
+          token = await getIdTokenResult(user, true)
+          roleClaim = token.claims.role
+        }
         if (!isRole(roleClaim)) {
           throw new Error('Authenticated user is missing a valid role claim.')
         }
@@ -70,7 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           })
           setLoading(false)
         }
-      } catch {
+      } catch (error) {
+        console.error('Auth session verification failed:', error)
         if (active && currentChangeId === authChangeId) {
           setSession(null)
           setSessionError('invalidRole')
@@ -118,10 +123,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session])
 
   const signIn = useCallback(async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email, password)
+    setSessionError(null)
+    const credential = await signInWithEmailAndPassword(auth, email, password)
+    await getIdTokenResult(credential.user, true)
   }, [])
 
   const signOutUser = useCallback(async () => {
+    setSessionError(null)
     await signOut(auth)
   }, [])
 
