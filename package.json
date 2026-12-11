@@ -1,0 +1,56 @@
+{
+  "name": "mizan",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts scripts/firestore.rules.test.ts\"",
+    "emulators": "firebase emulators:start --only auth,firestore",
+    "seed": "tsx scripts/seed.ts",
+    "emulators:seed": "firebase emulators:exec --only auth,firestore \"npm run seed\""
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.13",
+    "firebase": "^12.19.0",
+    "geofire-common": "^6.0.0",
+    "i18next": "^27.2.11",
+    "i18next-browser-languagedetector": "^8.3.1",
+    "leaflet": "^1.9.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-i18next": "^18.0.3",
+    "react-leaflet": "^5.0.0",
+    "react-router-dom": "^7.18.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "firebase-admin": "^14.6.0",
+    "firebase-tools": "^15.39.0",
+    "jsdom": "^29.1.1",
+    "oxlint": "^1.94.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7",
+    "firebase-tools": {
+      "tar": "^8.1.7"
+    }
+  }
+}

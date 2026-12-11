@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "mizan-eg",
+    "production": "mizan-eg"
+  }
+}
