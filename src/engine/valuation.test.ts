@@ -256,4 +256,28 @@ describe('calculateValuation', () => {
     expect(result.excludedOutliers).toEqual(['outlier'])
     expect(result.comparables).toHaveLength(7)
   })
+
+  it('recalculates when committee excludes and restores comparables', () => {
+    const withExclusions = calculateValuation(
+      subject,
+      [
+        ...workedExampleComparables,
+        listing('C6', 3_000_000, 115, 'finished', 0.3, 15),
+      ],
+      config,
+      now,
+      { excludedIds: ['C6'] },
+    )
+    const baseline = calculateValuation(subject, workedExampleComparables, config, now)
+
+    expect(withExclusions.status).toBe('success')
+    expect(baseline.status).toBe('success')
+    if (withExclusions.status !== 'success' || baseline.status !== 'success') return
+    expect(withExclusions.value).toBeCloseTo(baseline.value, 0)
+
+    const tooFew = calculateValuation(subject, workedExampleComparables, config, now, {
+      excludedIds: ['C1'],
+    })
+    expect(tooFew.status).toBe('insufficient_data')
+  })
 })

@@ -246,6 +246,7 @@ function calculateModelConfidence(
 function calculateDataReliability(
   comparables: ValuationComparable[],
   config: EngineConfig,
+  searchLevel: SearchScope,
   now: Date,
 ): number {
   const transactionShare =
@@ -277,13 +278,16 @@ function calculateDataReliability(
   const unflaggedShare =
     comparables.filter((item) => item.qualityFlags.length === 0).length /
     comparables.length
+  const fallbackMultiplier =
+    searchLevel === 'zone' ? 0.85 : searchLevel === 'similar_zones' ? 0.7 : 1
 
   return boundedScore(
-    transactionShare * 30 +
+    (transactionShare * 30 +
       completeShare * 25 +
       coordinateAccuracy * 20 +
       zoneStatsFreshness * 15 +
-      unflaggedShare * 10,
+      unflaggedShare * 10) *
+      fallbackMultiplier,
   )
 }
 
@@ -472,7 +476,7 @@ function createSuccessResult(
     basePricePerUnit,
     comparisonUnit: comparisonUnit(subject),
     modelConfidence: calculateModelConfidence(comparables),
-    dataReliability: calculateDataReliability(comparables, config, now),
+    dataReliability: calculateDataReliability(comparables, config, searchLevel, now),
     radiusKm,
     searchLevel,
     comparables,
@@ -538,11 +542,16 @@ function createInsufficientResult(
   return { status: 'insufficient_data', comparableCount, radiusKm, searchLevel, reasons }
 }
 
+export interface ValuationOptions {
+  excludedIds?: readonly string[]
+}
+
 export function calculateValuation(
   subject: SubjectProperty,
   listings: ComparableListing[],
   config: EngineConfig,
   now = new Date(),
+  options: ValuationOptions = {},
 ): ValuationCalculation {
   if (
     subjectQuantity(subject) <= 0 ||
@@ -556,23 +565,28 @@ export function calculateValuation(
     return createInsufficientResult(subject, listings, 0, 10, 'radius', now)
   }
 
+  const excludedSet = options.excludedIds ? new Set(options.excludedIds) : null
+  const activeListings = excludedSet
+    ? listings.filter((listing) => !excludedSet.has(listing.id))
+    : listings
+
   let selected: ValuationComparable[] = []
   let selectedRadius: 1 | 3 | 10 = 10
   let searchLevel: SearchScope = 'radius'
   for (const radius of radiusSteps) {
-    selected = selectAtScope(subject, listings, 'radius', radius, now, config)
+    selected = selectAtScope(subject, activeListings, 'radius', radius, now, config)
     selectedRadius = radius
     if (selected.length >= 8) break
   }
 
   if (selected.length < 8 && subject.zoneId) {
-    const zoneComparables = selectAtScope(subject, listings, 'zone', 10, now, config)
+    const zoneComparables = selectAtScope(subject, activeListings, 'zone', 10, now, config)
     selected = zoneComparables
     searchLevel = 'zone'
     if (zoneComparables.length < 8) {
       const similarComparables = selectAtScope(
         subject,
-        listings,
+        activeListings,
         'similar_zones',
         25,
         now,
@@ -587,7 +601,7 @@ export function calculateValuation(
   if (included.length < 5) {
     return createInsufficientResult(
       subject,
-      listings,
+      activeListings,
       included.length,
       selectedRadius,
       searchLevel,
@@ -610,9 +624,25 @@ export function calculateDualValuation(
   listings: ComparableListing[],
   config: EngineConfig,
   now = new Date(),
+  options: {
+    excludedMarketIds?: readonly string[]
+    excludedRentalIds?: readonly string[]
+  } = {},
 ): DualValuationCalculation {
-  const marketValue = calculateValuation({ ...subject, deal: 'sale' }, listings, config, now)
-  const rentalValue = calculateValuation({ ...subject, deal: 'rent' }, listings, config, now)
+  const marketValue = calculateValuation(
+    { ...subject, deal: 'sale' },
+    listings,
+    config,
+    now,
+    { excludedIds: options.excludedMarketIds },
+  )
+  const rentalValue = calculateValuation(
+    { ...subject, deal: 'rent' },
+    listings,
+    config,
+    now,
+    { excludedIds: options.excludedRentalIds },
+  )
   const monthlyRentalValue =
     rentalValue.status === 'success' ? rentalValue.value : null
   const annualRentalValue =

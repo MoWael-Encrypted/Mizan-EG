@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore'
 import { geohashQueryBounds } from 'geofire-common'
 import { z } from 'zod'
+import { computePoiDistances } from '../engine/poi'
 import { db } from '../lib/firebase'
 import { calculateDualValuation } from '../engine/valuation'
 import {
@@ -67,6 +68,7 @@ const listingSchema = z.object({
 const configSchema = z.object({
   askingDiscount: z.number().positive().max(1),
   installmentDiscountRateAnnual: z.number().nonnegative().nullable(),
+  poiEnrichmentEnabled: z.boolean().optional(),
   zoneStatsUpdatedAt: z.instanceof(Timestamp).optional(),
   coefficients: z.record(
     z.string(),
@@ -96,7 +98,7 @@ function parseCoefficients(data: z.infer<typeof configSchema>['coefficients']): 
   return coefficients
 }
 
-function toSubject(values: PropertyFormValues): SubjectProperty {
+export function toSubject(values: PropertyFormValues): SubjectProperty {
   const attributes: SubjectProperty['attributes'] = {
     ...(values.attributes ?? {}),
     view: values.view,
@@ -125,7 +127,7 @@ function toSubject(values: PropertyFormValues): SubjectProperty {
   }
 }
 
-async function loadEngineConfig(): Promise<EngineConfig> {
+export async function loadEngineConfig(): Promise<EngineConfig> {
   const snapshot = await getDoc(doc(db, 'config', 'coefficients'))
   if (!snapshot.exists()) {
     throw new Error('Valuation coefficients are missing from Firestore config.')
@@ -135,6 +137,7 @@ async function loadEngineConfig(): Promise<EngineConfig> {
     askingDiscount: parsed.askingDiscount,
     coefficients: parseCoefficients(parsed.coefficients),
     installmentDiscountRateAnnual: parsed.installmentDiscountRateAnnual,
+    poiEnrichmentEnabled: parsed.poiEnrichmentEnabled,
     zoneStatsUpdatedAt: parsed.zoneStatsUpdatedAt?.toDate(),
   }
 }
@@ -245,7 +248,7 @@ function stripUndefined<T>(value: T): T {
   return value
 }
 
-function serializeCalculation(result: ValuationCalculation): Record<string, unknown> {
+export function serializeCalculation(result: ValuationCalculation): Record<string, unknown> {
   if (result.status === 'insufficient_data') return stripUndefined({ ...result })
   return stripUndefined({
     ...result,
@@ -257,7 +260,7 @@ function serializeCalculation(result: ValuationCalculation): Record<string, unkn
   })
 }
 
-function serializeResult(result: DualValuationCalculation): Record<string, unknown> {
+export function serializeResult(result: DualValuationCalculation): Record<string, unknown> {
   return {
     ...result,
     marketValue: serializeCalculation(result.marketValue),
@@ -289,7 +292,29 @@ export async function createValuation(
     createdAt: serverTimestamp(),
   }
 
+  const candidateMarketComparables =
+    result.marketValue.status === 'success'
+      ? result.marketValue.comparables.map((item) =>
+          stripUndefined({ ...item, observedAt: item.observedAt.toISOString() }),
+        )
+      : []
+  const candidateRentalComparables =
+    result.rentalValue.status === 'success'
+      ? result.rentalValue.comparables.map((item) =>
+          stripUndefined({ ...item, observedAt: item.observedAt.toISOString() }),
+        )
+      : []
+
   batch.set(propertyRef, propertyRecord)
+  if (config.poiEnrichmentEnabled) {
+    const poiRef = doc(db, 'poi', propertyRef.id)
+    batch.set(poiRef, {
+      lat: values.lat,
+      lng: values.lng,
+      ...computePoiDistances(values.lat, values.lng),
+      updatedAt: serverTimestamp(),
+    })
+  }
   batch.set(valuationRef, {
     propertyId: propertyRef.id,
     createdBy: userId,
@@ -303,6 +328,17 @@ export async function createValuation(
       result.rentalValue.status === 'success'
         ? result.rentalValue.comparables.map((item) => item.id)
         : [],
+    candidateMarketComparables,
+    candidateRentalComparables,
+    excludedMarketComparableIds: [],
+    excludedRentalComparableIds: [],
+    configSnapshot: stripUndefined({
+      askingDiscount: config.askingDiscount,
+      installmentDiscountRateAnnual: config.installmentDiscountRateAnnual ?? null,
+      zoneStatsUpdatedAt: config.zoneStatsUpdatedAt?.toISOString() ?? null,
+      coefficients: config.coefficients,
+    }),
+    coefficientStatus: 'default',
     result: serializeResult(result),
     status: 'draft',
     engineVersion: '1.0.0',

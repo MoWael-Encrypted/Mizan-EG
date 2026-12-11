@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "source": "functions"
+  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -25,6 +28,10 @@
       "**/node_modules/**"
     ],
     "rewrites": [
+      {
+        "source": "/v1/**",
+        "function": "api"
+      },
       {
         "source": "**",
         "destination": "/index.html"

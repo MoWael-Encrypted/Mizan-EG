@@ -63,8 +63,8 @@ async function ensureDemoUsers(): Promise<void> {
 async function main(): Promise<void> {
   await ensureDemoUsers()
   await seedZones(db)
-  const { count: listingCount, zoneStatsCount } = await seedListings(db)
-  console.log(`Seeded ${listingCount} synthetic listings and ${zoneStatsCount} zone statistics in ${seedRegions.length * 2} demo zones.`)
+  const { count: listingCount, zoneStatsCount, buildingStatsCount } = await seedListings(db)
+  console.log(`Seeded ${listingCount} synthetic listings, ${zoneStatsCount} zone statistics, and ${buildingStatsCount} building statistics in ${seedRegions.length * 2} demo zones.`)
   console.log(`Demo users use the local-only password: ${demoPassword}`)
 }
 

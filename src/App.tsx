@@ -29,6 +29,71 @@ const ValuationPage = lazy(() =>
     default: module.ValuationPage,
   })),
 )
+const PriceMapPage = lazy(() =>
+  import('./components/PriceMapPage').then((module) => ({
+    default: module.PriceMapPage,
+  })),
+)
+const MarketDataPage = lazy(() =>
+  import('./components/MarketDataPage').then((module) => ({
+    default: module.MarketDataPage,
+  })),
+)
+const ReviewQueuePage = lazy(() =>
+  import('./components/ReviewQueuePage').then((module) => ({
+    default: module.ReviewQueuePage,
+  })),
+)
+const PropertyRecordPage = lazy(() =>
+  import('./components/PropertyRecordPage').then((module) => ({
+    default: module.PropertyRecordPage,
+  })),
+)
+const MethodologyPage = lazy(() =>
+  import('./components/MethodologyPage').then((module) => ({
+    default: module.MethodologyPage,
+  })),
+)
+const ImportPage = lazy(() =>
+  import('./components/ImportPage').then((module) => ({
+    default: module.ImportPage,
+  })),
+)
+const AuditCheckPage = lazy(() =>
+  import('./components/AuditCheckPage').then((module) => ({
+    default: module.AuditCheckPage,
+  })),
+)
+const StateAssetsPage = lazy(() =>
+  import('./components/StateAssetsPage').then((module) => ({
+    default: module.StateAssetsPage,
+  })),
+)
+const DataGapsPage = lazy(() =>
+  import('./components/DataGapsPage').then((module) => ({
+    default: module.DataGapsPage,
+  })),
+)
+const EvaluationPage = lazy(() =>
+  import('./components/EvaluationPage').then((module) => ({
+    default: module.EvaluationPage,
+  })),
+)
+const AdminPage = lazy(() =>
+  import('./components/AdminPage').then((module) => ({
+    default: module.AdminPage,
+  })),
+)
+const InspectPage = lazy(() =>
+  import('./components/InspectPage').then((module) => ({
+    default: module.InspectPage,
+  })),
+)
+const AskMarketPage = lazy(() =>
+  import('./components/AskMarketPage').then((module) => ({
+    default: module.AskMarketPage,
+  })),
+)
 
 interface NavigationItem {
   path: string
@@ -39,30 +104,40 @@ const navigationByRole = {
   officer: [
     { path: '/', labelKey: 'nav.dashboard' },
     { path: '/valuation/new', labelKey: 'nav.newValuation' },
+    { path: '/inspect', labelKey: 'nav.inspect' },
+    { path: '/map', labelKey: 'nav.map' },
+    { path: '/market-data', labelKey: 'nav.marketData' },
+    { path: '/ask', labelKey: 'nav.ask' },
+    { path: '/audit-check', labelKey: 'nav.auditCheck' },
+    { path: '/assets', labelKey: 'nav.assets' },
+    { path: '/gaps', labelKey: 'nav.gaps' },
     { path: '/import', labelKey: 'nav.import' },
+    { path: '/methodology', labelKey: 'nav.methodology' },
   ],
   expert: [
     { path: '/', labelKey: 'nav.dashboard' },
     { path: '/review', labelKey: 'nav.review' },
     { path: '/map', labelKey: 'nav.map' },
+    { path: '/market-data', labelKey: 'nav.marketData' },
+    { path: '/ask', labelKey: 'nav.ask' },
+    { path: '/audit-check', labelKey: 'nav.auditCheck' },
+    { path: '/assets', labelKey: 'nav.assets' },
+    { path: '/gaps', labelKey: 'nav.gaps' },
+    { path: '/evaluation', labelKey: 'nav.evaluation' },
+    { path: '/methodology', labelKey: 'nav.methodology' },
   ],
   admin: [
     { path: '/', labelKey: 'nav.dashboard' },
     { path: '/admin', labelKey: 'nav.admin' },
+    { path: '/map', labelKey: 'nav.map' },
+    { path: '/market-data', labelKey: 'nav.marketData' },
+    { path: '/ask', labelKey: 'nav.ask' },
+    { path: '/gaps', labelKey: 'nav.gaps' },
+    { path: '/evaluation', labelKey: 'nav.evaluation' },
+    { path: '/import', labelKey: 'nav.import' },
+    { path: '/methodology', labelKey: 'nav.methodology' },
   ],
 } satisfies Record<'officer' | 'expert' | 'admin', NavigationItem[]>
-
-const demoAccounts = [
-  { role: 'officer', email: 'demo.officer@example.com', labelKey: 'auth.demoOfficer' },
-  { role: 'expert', email: 'demo.expert@example.com', labelKey: 'auth.demoExpert' },
-  { role: 'admin', email: 'demo.admin@example.com', labelKey: 'auth.demoAdmin' },
-] as const
-
-const demoPassword = import.meta.env.VITE_DEMO_PASSWORD || 'MizanDemo!2026'
-const showDemoAccounts =
-  import.meta.env.DEV &&
-  isUsingEmulators &&
-  import.meta.env.VITE_DEMO_MODE !== 'false'
 
 function LanguageDirection() {
   const { t, i18n: locale } = useTranslation()
@@ -250,35 +325,6 @@ function LoginPage() {
           </button>
         </form>
 
-        {showDemoAccounts && (
-          <section className="demo-card" aria-label={t('auth.demoTitle')}>
-            <div className="demo-card-heading">
-              <span className="demo-indicator" aria-hidden="true" />
-              <h3>{t('auth.demoTitle')}</h3>
-            </div>
-            <p>{t('auth.demoHint')}</p>
-            <div className="demo-account-list">
-              {demoAccounts.map((account) => (
-                <button
-                  type="button"
-                  className="demo-account"
-                  key={account.email}
-                  onClick={() => {
-                    setEmail(account.email)
-                    setPassword(demoPassword)
-                    setErrorKey(null)
-                  }}
-                >
-                  <span>{t(account.labelKey)}</span>
-                  <span className="demo-email" dir="ltr">{account.email}</span>
-                </button>
-              ))}
-            </div>
-            <p className="demo-password">
-              {t('auth.demoPassword')}: <span dir="ltr">{demoPassword}</span>
-            </p>
-          </section>
-        )}
       </section>
     </main>
   )
@@ -358,6 +404,10 @@ function WorkspaceLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const [signOutError, setSignOutError] = useState(false)
+  const navigation = navigationByRole[session?.role ?? 'officer']
+  const primaryPaths = new Set(['/', '/valuation/new', '/review', '/inspect', '/map', '/market-data', '/admin'])
+  const primaryNavigation = navigation.filter((item) => primaryPaths.has(item.path))
+  const extraNavigation = navigation.filter((item) => !primaryPaths.has(item.path))
 
   if (!session) return <Navigate to="/login" replace />
   if (!canAccessPath(session.role, location.pathname)) {
@@ -389,16 +439,33 @@ function WorkspaceLayout() {
           </span>
         </NavLink>
         <nav className="primary-nav" aria-label={t('nav.dashboard')}>
-          {navigationByRole[session.role].map((item) => (
+          {primaryNavigation.slice(0, 4).map((item) => (
             <NavLink
               key={item.path}
+              className="nav-link"
               to={item.path}
               end={item.path === '/'}
-              className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}
             >
               {t(item.labelKey)}
             </NavLink>
           ))}
+          {extraNavigation.length > 0 && (
+            <details className="nav-more">
+              <summary>{t('nav.more')}</summary>
+              <div className="nav-more-menu">
+                {primaryNavigation.slice(4).concat(extraNavigation).map((item) => (
+                  <NavLink
+                    key={item.path}
+                    className={({ isActive }) => `nav-more-link${isActive ? ' is-active' : ''}`}
+                    to={item.path}
+                    end={item.path === '/'}
+                  >
+                    {t(item.labelKey)}
+                  </NavLink>
+                ))}
+              </div>
+            </details>
+          )}
         </nav>
         <div className="account-controls">
           <LanguageSwitcher />
@@ -428,9 +495,43 @@ function WorkspaceLayout() {
   )
 }
 
+import { listValuations, loadVerificationRecord, type ValuationSummaryItem, type VerificationSummary } from './services/committee'
+
 function DashboardPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { session } = useAuth()
+  const [recentValuations, setRecentValuations] = useState<ValuationSummaryItem[]>([])
+  const [loadingList, setLoadingList] = useState(true)
+  const language = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'ar'
+  const locale = language === 'en' ? 'en-EG' : 'ar-EG'
+
+  useEffect(() => {
+    if (!session || session.role === 'admin') {
+      setLoadingList(false)
+      return
+    }
+    let active = true
+    setLoadingList(true)
+    void listValuations({
+      entity: session.entity,
+      role: session.role,
+      uid: session.user.uid,
+      max: 20,
+    })
+      .then((items) => {
+        if (active) setRecentValuations(items)
+      })
+      .catch(() => {
+        if (active) setRecentValuations([])
+      })
+      .finally(() => {
+        if (active) setLoadingList(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [session])
+
   if (!session) return null
 
   const titleKey = {
@@ -449,6 +550,14 @@ function DashboardPage() {
     admin: 'dashboard.adminDescription',
   }[session.role]
 
+  const pendingCount = recentValuations.filter((item) => item.status === 'in_review').length
+  const approvedCount = recentValuations.filter((item) => item.status === 'approved').length
+  const currencyFormatter = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'EGP',
+    maximumFractionDigits: 0,
+  })
+
   return (
     <div className="page-stack">
       {isUsingEmulators && <span className="data-badge">{t('dashboard.dataLabel')}</span>}
@@ -457,18 +566,17 @@ function DashboardPage() {
           <p className="eyebrow">{t('dashboard.welcome')}</p>
           <h1>{t(titleKey)}</h1>
           <p>{session.role === 'admin' ? t('dashboard.adminDescription') : t(emptyKey)}</p>
-          {session.role !== 'admin' && (
+          <div className="action-row">
             <NavLink className="button button-primary" to={actions.path}>
               {t(actions.label)}
               <span aria-hidden="true">{i18n.resolvedLanguage?.startsWith('en') ? '→' : '←'}</span>
             </NavLink>
-          )}
-          {session.role === 'admin' && (
-            <NavLink className="button button-primary" to={actions.path}>
-              {t(actions.label)}
-              <span aria-hidden="true">{i18n.resolvedLanguage?.startsWith('en') ? '→' : '←'}</span>
-            </NavLink>
-          )}
+            {session.role === 'officer' && (
+              <NavLink className="button button-secondary" to="/valuation/new?sample=1">
+                {t('dashboard.trySample')}
+              </NavLink>
+            )}
+          </div>
         </div>
         <div className="welcome-illustration" aria-hidden="true">
           <div className="illustration-grid" />
@@ -484,44 +592,135 @@ function DashboardPage() {
           <span className="illustration-pin"><span /></span>
         </div>
       </section>
-      <section className="empty-panel">
-        <span className="empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48">
-            <path d="M9 39V19l15-10 15 10v20M17 39V27h14v12M6 39h36" />
-            <path d="M19 19h.01M29 19h.01" />
-          </svg>
-        </span>
-        <div>
-          <h2>{t(emptyKey)}</h2>
-          <p>{t('dashboard.dataLabel')}</p>
-        </div>
-      </section>
-    </div>
-  )
-}
 
-function PlaceholderPage({ titleKey, descriptionKey }: { titleKey: string; descriptionKey: string }) {
-  const { t } = useTranslation()
-  return (
-    <section className="content-card">
-      <p className="eyebrow">{t('brand.name')}</p>
-      <h1>{t(titleKey)}</h1>
-      <p className="muted-copy">{t(descriptionKey)}</p>
-      <div className="phase-note">
-        <span className="phase-note-icon" aria-hidden="true">↗</span>
-        <p>{t('screen.comingNext')}</p>
-      </div>
-      <p className="trust-note content-notice">
-        <span className="trust-icon" aria-hidden="true">✓</span>
-        <span>{t('onboarding.disclaimer')}</span>
-      </p>
-    </section>
+      {session.role !== 'admin' && (
+        <div className="dashboard-stats-grid">
+          <NavLink className="result-stat-card dashboard-stat-link" to="/valuation/new">
+            <span>{t('dashboard.statValuations')}</span>
+            <strong>{recentValuations.length}</strong>
+          </NavLink>
+          <NavLink className="result-stat-card dashboard-stat-link" to="/review">
+            <span>{t('dashboard.statPending')}</span>
+            <strong>{pendingCount}</strong>
+          </NavLink>
+          <NavLink className="result-stat-card dashboard-stat-link" to="/market-data">
+            <span>{t('status.approved')}</span>
+            <strong>{approvedCount}</strong>
+          </NavLink>
+        </div>
+      )}
+
+      {loadingList ? (
+        <section className="content-card">
+          <p className="muted-copy">{t('common.loading')}</p>
+        </section>
+      ) : recentValuations.length === 0 ? (
+        <section className="empty-panel">
+          <span className="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+              <path d="M9 39V19l15-10 15 10v20M17 39V27h14v12M6 39h36" />
+              <path d="M19 19h.01M29 19h.01" />
+            </svg>
+          </span>
+          <div>
+            <h2>{t(emptyKey)}</h2>
+            <p>{t('dashboard.dataLabel')}</p>
+          </div>
+        </section>
+      ) : (
+        <section className="content-card">
+          <h2>{t('dashboard.recentValuations')}</h2>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t('property.type')}</th>
+                  <th scope="col">{t('property.area')}</th>
+                  <th scope="col">{t('valuation.marketValue')}</th>
+                  <th scope="col">{t('committee.status')}</th>
+                  <th scope="col">{t('committee.createdAt')}</th>
+                  <th scope="col">{t('committee.action')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentValuations.map((item) => (
+                  <tr key={item.id}>
+                    <td>{t(`propertyType.${item.propertyType}`)}</td>
+                    <td>{item.area}</td>
+                    <td>
+                      {item.marketValueAmount !== null
+                        ? currencyFormatter.format(item.marketValueAmount)
+                        : t('valuation.insufficient')}
+                    </td>
+                    <td>
+                      <span className={`status-badge status-badge--${item.status}`}>
+                        {t(`status.${item.status}`)}
+                      </span>
+                    </td>
+                    <td>
+                      {item.createdAt
+                        ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+                            item.createdAt,
+                          )
+                        : '—'}
+                    </td>
+                    <td>
+                      <NavLink className="button button-secondary button-small" to={`/valuation/${item.id}`}>
+                        {t('committee.openValuation')}
+                      </NavLink>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
   )
 }
 
 function VerifyPage() {
   const { token } = useParams()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'ar'
+  const locale = language === 'en' ? 'en-EG' : 'ar-EG'
+
+  const [record, setRecord] = useState<VerificationSummary | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [notFound, setNotFound] = useState(false)
+
+  useEffect(() => {
+    if (!token) {
+      setNotFound(true)
+      setLoading(false)
+      return
+    }
+    let active = true
+    setLoading(true)
+    setNotFound(false)
+    void loadVerificationRecord(token)
+      .then((result) => {
+        if (!active) return
+        if (!result) setNotFound(true)
+        else setRecord(result)
+      })
+      .catch(() => {
+        if (active) setNotFound(true)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
+
+  const currencyFormatter = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'EGP',
+    maximumFractionDigits: 0,
+  })
 
   return (
     <main className="verify-page">
@@ -540,8 +739,39 @@ function VerifyPage() {
       <section className="verify-card">
         <span className="verify-check" aria-hidden="true">✓</span>
         <p className="eyebrow">{t('screen.verifyTitle')}</p>
-        <h1>{t('screen.verifyDescription')}</h1>
-        <p>{t('screen.verifyPending')}</p>
+        {loading ? (
+          <p>{t('common.loading')}</p>
+        ) : notFound || !record ? (
+          <>
+            <h1>{t('verify.notFoundTitle')}</h1>
+            <p>{t('verify.notFoundBody')}</p>
+          </>
+        ) : (
+          <>
+            <h1>{t(`status.${record.status}`, { defaultValue: record.status })}</h1>
+            <dl className="result-facts verify-facts">
+              <div>
+                <dt>{t('committee.status')}</dt>
+                <dd>{t(`status.${record.status}`, { defaultValue: record.status })}</dd>
+              </div>
+              <div>
+                <dt>{t('report.approvedDate')}</dt>
+                <dd>
+                  {record.date
+                    ? new Intl.DateTimeFormat(locale, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(record.date)
+                    : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('verify.approvedValue')}</dt>
+                <dd>{currencyFormatter.format(record.value)}</dd>
+              </div>
+            </dl>
+          </>
+        )}
         {token && <span className="verification-token" dir="ltr">{token}</span>}
         <p className="trust-note content-notice">{t('onboarding.disclaimer')}</p>
       </section>
@@ -579,19 +809,55 @@ function RoutedApp() {
             />
             <Route
               path="/import"
-              element={<PlaceholderPage titleKey="screen.importTitle" descriptionKey="screen.importDescription" />}
+              element={<Suspense fallback={<LoadingPage />}><ImportPage /></Suspense>}
             />
             <Route
               path="/review"
-              element={<PlaceholderPage titleKey="screen.reviewTitle" descriptionKey="screen.reviewDescription" />}
+              element={<Suspense fallback={<LoadingPage />}><ReviewQueuePage /></Suspense>}
             />
             <Route
               path="/map"
-              element={<PlaceholderPage titleKey="screen.mapTitle" descriptionKey="screen.mapDescription" />}
+              element={<Suspense fallback={<LoadingPage />}><PriceMapPage /></Suspense>}
+            />
+            <Route
+              path="/market-data"
+              element={<Suspense fallback={<LoadingPage />}><MarketDataPage /></Suspense>}
+            />
+            <Route
+              path="/properties/:id"
+              element={<Suspense fallback={<LoadingPage />}><PropertyRecordPage /></Suspense>}
+            />
+            <Route
+              path="/methodology"
+              element={<Suspense fallback={<LoadingPage />}><MethodologyPage /></Suspense>}
+            />
+            <Route
+              path="/audit-check"
+              element={<Suspense fallback={<LoadingPage />}><AuditCheckPage /></Suspense>}
+            />
+            <Route
+              path="/assets"
+              element={<Suspense fallback={<LoadingPage />}><StateAssetsPage /></Suspense>}
+            />
+            <Route
+              path="/gaps"
+              element={<Suspense fallback={<LoadingPage />}><DataGapsPage /></Suspense>}
+            />
+            <Route
+              path="/evaluation"
+              element={<Suspense fallback={<LoadingPage />}><EvaluationPage /></Suspense>}
             />
             <Route
               path="/admin"
-              element={<PlaceholderPage titleKey="screen.adminTitle" descriptionKey="screen.adminDescription" />}
+              element={<Suspense fallback={<LoadingPage />}><AdminPage /></Suspense>}
+            />
+            <Route
+              path="/inspect"
+              element={<Suspense fallback={<LoadingPage />}><InspectPage /></Suspense>}
+            />
+            <Route
+              path="/ask"
+              element={<Suspense fallback={<LoadingPage />}><AskMarketPage /></Suspense>}
             />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

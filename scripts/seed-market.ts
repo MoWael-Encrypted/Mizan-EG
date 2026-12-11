@@ -11,10 +11,10 @@ async function main(): Promise<void> {
   const db = getFirestore()
 
   await seedZones(db)
-  const { count: listingCount, zoneStatsCount } = await seedListings(db)
+  const { count: listingCount, zoneStatsCount, buildingStatsCount } = await seedListings(db)
 
   console.log(
-    `Seeded config/coefficients, ${seedRegions.length * 2} zones, ${listingCount} synthetic listings, and ${zoneStatsCount} zoneStats on project "${projectId}".`,
+    `Seeded config/coefficients, ${seedRegions.length * 2} zones, ${listingCount} synthetic listings, ${zoneStatsCount} zoneStats, and ${buildingStatsCount} buildingStats on project "${projectId}".`,
   )
 }
 

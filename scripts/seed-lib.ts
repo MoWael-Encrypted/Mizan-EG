@@ -163,6 +163,17 @@ export async function seedListings(db: Firestore): Promise<{ count: number; zone
     month: string
     records: WeightedPrice[]
   }>()
+  const buildingPrices = new Map<string, {
+    buildingKey: string
+    zoneId: string
+    usage: UsageType
+    buildingType: string
+    deal: 'sale' | 'rent'
+    month: string
+    latSum: number
+    lngSum: number
+    records: WeightedPrice[]
+  }>()
   let batch = db.batch()
   let batchWrites = 0
 
@@ -174,10 +185,13 @@ export async function seedListings(db: Firestore): Promise<{ count: number; zone
       const zoneId = `${region.id}-${zoneDirection}`
       const usage = usageByType[propertyType]
       const deal = Math.floor(typeCycle / 2) % 2 === 0 ? 'sale' : 'rent'
-      const buildingCluster = Math.floor(typeCycle / 6)
+      const slot = Math.floor(typeCycle / 4)
+      const buildingCluster = slot < 48 ? 1 : slot < 60 ? 2 : 3 + (slot % 5)
       const buildingTypeOptions = buildingTypesByProperty[propertyType]
       const buildingType =
-        buildingTypeOptions[buildingCluster % buildingTypeOptions.length] ?? buildingTypeOptions[0]
+        buildingCluster === 1
+          ? buildingTypeOptions[0]
+          : buildingTypeOptions[buildingCluster % buildingTypeOptions.length] ?? buildingTypeOptions[0]
       if (!buildingType) throw new Error(`Missing building type for ${propertyType}.`)
       const area = Math.round(55 + random() * 280)
       const rooms = propertyType === 'hotel' ? 20 + Math.floor(random() * 180) : undefined
@@ -237,17 +251,21 @@ export async function seedListings(db: Firestore): Promise<{ count: number; zone
         deal === 'rent'
           ? Math.round((rooms ?? area) * (pricePerUnit / 120))
           : (rooms ?? area) * pricePerUnit
-      const monthOffset = typeCycle % 12
+      const monthOffset = slot % 12
       const observedAt = new Date(
         startOfMonth.getFullYear(),
         startOfMonth.getMonth() - monthOffset,
         1 + Math.floor(random() * 27),
       )
-      const latOffset = 0.001 + (buildingCluster % 50) * 0.00025 + random() * 0.0001
+      const typeIndex = propertyTypes.indexOf(propertyType)
+      const latOffset =
+        0.002 + ((buildingCluster * 7 + typeIndex) % 30) * 0.00035 + random() * 0.00008
       const lat = region.lat + (zoneDirection === 'north' ? latOffset : -latOffset)
-      const lng = region.lng - 0.016 + ((buildingCluster * 7) % 100) * 0.0003 + random() * 0.0001
+      const lng =
+        region.lng - 0.014 + ((buildingCluster * 5 + typeIndex * 3) % 40) * 0.0006 + random() * 0.00008
       const listingId = `${region.id}-${String(index + 1).padStart(3, '0')}`
       const listingRef = db.collection('listings').doc(listingId)
+      const buildingKey = `${zoneId}-${propertyType}-${String(buildingCluster).padStart(2, '0')}`
       const priceType = typeCycle % 5 === 0 ? 'asking' : 'transaction'
       const month = `${observedAt.getFullYear()}-${String(observedAt.getMonth() + 1).padStart(2, '0')}`
       const statsKey = `${zoneId}_${usage}_${buildingType}_${deal}_${month}`
@@ -261,18 +279,34 @@ export async function seedListings(db: Firestore): Promise<{ count: number; zone
       }
       const sourceWeight = priceType === 'asking' ? 0.6 : 1
       const ageDays = Math.max(0, (now.getTime() - observedAt.getTime()) / 86_400_000)
-      stats.records.push({
-        value: ((priceType === 'asking' ? price * 0.93 : price) / (rooms ?? area)),
-        weight: Math.exp(-ageDays / 180) * sourceWeight,
-      })
+      const normalizedUnitPrice = (priceType === 'asking' ? price * 0.93 : price) / (rooms ?? area)
+      const weight = Math.exp(-ageDays / 180) * sourceWeight
+      stats.records.push({ value: normalizedUnitPrice, weight })
       zonePrices.set(statsKey, stats)
+
+      const buildingStatsKey = `${buildingKey}_${usage}_${deal}_${month}`
+      const buildingStat = buildingPrices.get(buildingStatsKey) ?? {
+        buildingKey,
+        zoneId,
+        usage,
+        buildingType,
+        deal,
+        month,
+        latSum: 0,
+        lngSum: 0,
+        records: [],
+      }
+      buildingStat.records.push({ value: normalizedUnitPrice, weight })
+      buildingStat.latSum += lat
+      buildingStat.lngSum += lng
+      buildingPrices.set(buildingStatsKey, buildingStat)
 
       batch.set(listingRef, {
         type: propertyType,
         usage,
         deal,
         buildingType,
-        buildingKey: `${zoneId}-${propertyType}-${String(buildingCluster).padStart(2, '0')}`,
+        buildingKey,
         zoneId,
         price,
         currency: 'EGP',
@@ -332,9 +366,33 @@ export async function seedListings(db: Firestore): Promise<{ count: number; zone
     }
   }
   if (statsCount % 400 !== 0) await statsBatch.commit()
+
+  let buildingBatch = db.batch()
+  let buildingStatsCount = 0
+  for (const [bKey, stat] of buildingPrices) {
+    if (stat.records.length < 3) continue
+    const { records, latSum, lngSum, ...statFields } = stat
+    buildingBatch.set(db.collection('buildingStats').doc(bKey), {
+      ...statFields,
+      weightedMedianPricePerUnit: weightedMedian(records),
+      method: 'weighted_median',
+      count: records.length,
+      lat: latSum / records.length,
+      lng: lngSum / records.length,
+      updatedAt: Timestamp.fromDate(now),
+      isSynthetic: true,
+    })
+    buildingStatsCount += 1
+    if (buildingStatsCount % 400 === 0) {
+      await buildingBatch.commit()
+      buildingBatch = db.batch()
+    }
+  }
+  if (buildingStatsCount % 400 !== 0) await buildingBatch.commit()
+
   await db.collection('config').doc('coefficients').set(
     { zoneStatsUpdatedAt: Timestamp.fromDate(now) },
     { merge: true },
   )
-  return { count, zoneStatsCount: statsCount }
+  return { count, zoneStatsCount: statsCount, buildingStatsCount }
 }

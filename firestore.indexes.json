@@ -21,6 +21,41 @@
       ]
     },
     {
+      "collectionGroup": "valuations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "entity", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "valuations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "entity", "order": "ASCENDING" },
+        { "fieldPath": "createdBy", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "valuations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "entity", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "valuations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "entity", "order": "ASCENDING" },
+        { "fieldPath": "propertyId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "zoneStats",
       "queryScope": "COLLECTION",
       "fields": [
@@ -31,10 +66,28 @@
       ]
     },
     {
+      "collectionGroup": "zoneStats",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "usage", "order": "ASCENDING" },
+        { "fieldPath": "deal", "order": "ASCENDING" },
+        { "fieldPath": "month", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "buildingStats",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "buildingKey", "order": "ASCENDING" },
+        { "fieldPath": "usage", "order": "ASCENDING" },
+        { "fieldPath": "deal", "order": "ASCENDING" },
+        { "fieldPath": "month", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "buildingStats",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "usage", "order": "ASCENDING" },
         { "fieldPath": "deal", "order": "ASCENDING" },
         { "fieldPath": "month", "order": "ASCENDING" }

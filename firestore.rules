@@ -51,7 +51,7 @@ service cloud.firestore {
 
     match /poi/{poiId} {
       allow read: if canReadMarketData();
-      allow write: if hasRole('admin');
+      allow write: if hasRole('officer') || hasRole('admin');
     }
 
     match /properties/{propertyId} {
@@ -75,28 +75,60 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.entity == request.auth.token.entity
         && request.resource.data.status == 'draft';
-      allow update: if hasRole('expert')
-        && sameEntity(resource.data)
-        && resource.data.status != 'approved'
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.entity == resource.data.entity;
+      allow update: if (
+          hasRole('officer')
+          && sameEntity(resource.data)
+          && resource.data.createdBy == request.auth.uid
+          && resource.data.status == 'draft'
+          && request.resource.data.status == 'in_review'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'submittedAt'])
+        ) || (
+          hasRole('expert')
+          && sameEntity(resource.data)
+          && resource.data.status != 'approved'
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.entity == resource.data.entity
+        );
       allow delete: if false;
 
       match /audit/{auditId} {
         allow read: if sameEntity(get(/databases/$(database)/documents/valuations/$(valuationId)).data)
-          && (hasRole('expert') || hasRole('admin'));
-        allow write: if false;
+          && (
+            get(/databases/$(database)/documents/valuations/$(valuationId)).data.createdBy == request.auth.uid
+            || hasRole('expert')
+            || hasRole('admin')
+          );
+        allow create: if sameEntity(get(/databases/$(database)/documents/valuations/$(valuationId)).data)
+          && get(/databases/$(database)/documents/valuations/$(valuationId)).data.status != 'approved'
+          && request.resource.data.by == request.auth.uid
+          && (
+            hasRole('expert')
+            || (
+              hasRole('officer')
+              && get(/databases/$(database)/documents/valuations/$(valuationId)).data.createdBy == request.auth.uid
+              && request.resource.data.action == 'submit_for_review'
+            )
+          );
+        allow update, delete: if false;
       }
     }
 
     match /verifications/{token} {
       allow get: if resource.data.keys().hasOnly(['status', 'date', 'value']);
-      allow list, write: if false;
+      allow create: if hasRole('expert')
+        && request.resource.data.keys().hasOnly(['status', 'date', 'value'])
+        && request.resource.data.status == 'approved';
+      allow list, update, delete: if false;
     }
 
     match /config/{configId} {
       allow read: if canReadMarketData();
       allow write: if hasRole('admin');
+    }
+
+    match /apiKeys/{keyHash} {
+      allow read, create, update: if hasRole('admin');
+      allow delete: if false;
     }
 
     match /{document=**} {

@@ -9,9 +9,9 @@ const roleHomePaths: Record<Role, string> = {
 }
 
 const rolePaths: Record<Role, readonly string[]> = {
-  officer: ['/', '/valuation', '/import'],
-  expert: ['/', '/review', '/map'],
-  admin: ['/', '/admin'],
+  officer: ['/', '/valuation', '/import', '/properties', '/map', '/market-data', '/methodology', '/audit-check', '/assets', '/gaps', '/inspect', '/ask'],
+  expert: ['/', '/review', '/valuation', '/properties', '/map', '/market-data', '/methodology', '/audit-check', '/assets', '/gaps', '/evaluation', '/ask'],
+  admin: ['/', '/admin', '/import', '/map', '/market-data', '/methodology', '/gaps', '/evaluation', '/ask'],
 }
 
 export function isRole(value: unknown): value is Role {
@@ -23,6 +23,9 @@ export function getHomePath(role: Role): string {
 }
 
 export function canAccessPath(role: Role, pathname: string): boolean {
+  if (role === 'expert' && pathname === '/valuation/new') {
+    return false
+  }
   return rolePaths[role].some(
     (allowedPath) =>
       allowedPath === pathname ||

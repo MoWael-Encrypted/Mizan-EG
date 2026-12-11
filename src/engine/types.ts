@@ -134,6 +134,7 @@ export interface EngineConfig {
   askingDiscount: number
   coefficients: Coefficients
   installmentDiscountRateAnnual?: number | null
+  poiEnrichmentEnabled?: boolean
   zoneStatsUpdatedAt?: Date
 }
 

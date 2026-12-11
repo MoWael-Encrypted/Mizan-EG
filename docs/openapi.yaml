@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: Mizan Valuation External API
+  version: 1.0.0
+  description: >
+    Government real-estate valuation integration API returning independent indicative
+    market and rental values, coded insufficient_data reasons, and weighted-median
+    homogeneous zone prices. Supports review, appeals, asset disposal/leasing, and
+    consistency checks; does not calculate taxes.
+servers:
+  - url: https://mizan-eg.web.app
+    description: Firebase Hosting rewrite to Cloud Functions (Blaze)
+  - url: http://127.0.0.1:8787
+    description: Standalone Node API service (npm run api:serve)
+security:
+  - ApiKeyAuth: []
+paths:
+  /v1/valuations:
+    post:
+      summary: Compute indicative market and rental valuations for one property
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValuationInput'
+      responses:
+        '200':
+          description: Dual valuation response (marketValue and rentalValue, or coded reasons)
+        '400':
+          description: Zod validation error
+        '401':
+          description: Missing API key
+        '403':
+          description: Invalid or revoked API key
+        '429':
+          description: Rate limit exceeded
+  /v1/valuations/batch:
+    post:
+      summary: Batch-evaluate up to 50 properties (market and rental values with reasons)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/ValuationInput'
+      responses:
+        '200':
+          description: Batch valuation results
+  /v1/zones/prices:
+    get:
+      summary: Query homogeneous zone weighted-median prices
+      parameters:
+        - name: usage
+          in: query
+          schema:
+            type: string
+        - name: deal
+          in: query
+          schema:
+            type: string
+            enum: [sale, rent]
+        - name: month
+          in: query
+          schema:
+            type: string
+            example: "2026-12"
+        - name: zoneId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Weighted-median zone prices with record counts and synthetic disclosure
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    ValuationInput:
+      type: object
+      required: [type, usage, buildingType, area, lat, lng]
+      properties:
+        type:
+          type: string
+          enum: [residential, commercial, administrative, industrial, hotel, land]
+        usage:
+          type: string
+          enum: [residential, commercial, administrative, industrial, hotel, agricultural, mixed]
+        buildingType:
+          type: string
+        area:
+          type: number
+          minimum: 1
+        rooms:
+          type: integer
+        areaBasis:
+          type: string
+          enum: [land, built]
+        lat:
+          type: number
+          minimum: 22
+          maximum: 32
+        lng:
+          type: number
+          minimum: 24.5
+          maximum: 37
+        attributes:
+          type: object
+          additionalProperties:
+            type: string

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   egyptGovernorates,
@@ -43,6 +43,8 @@ export function NewValuationPage() {
   const { t, i18n } = useTranslation()
   const { session } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const isSample = searchParams.get('sample') === '1'
   const [serverError, setServerError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const {
@@ -53,25 +55,45 @@ export function NewValuationPage() {
     formState: { errors },
   } = useForm<PropertyFormValues>({
     resolver: zodResolver(propertyFormSchema),
-    defaultValues: {
-      governorate: '',
-      district: '',
-      street: '',
-      lat: 0,
-      lng: 0,
-      area: undefined,
-      type: 'residential',
-      buildingType: 'apartment',
-      usage: 'residential',
-      floor: 'mid',
-      finishing: 'finished',
-      view: 'street',
-      buildingAge: 'mid',
-      condition: 'good',
-      metroProximity: 'far',
-      amenities: [],
-      attributes: {},
-    },
+    defaultValues: isSample
+      ? {
+          governorate: 'Cairo',
+          district: '5th Settlement',
+          street: 'South 90th Street (Sample)',
+          lat: 30.012,
+          lng: 31.491,
+          area: 150,
+          type: 'residential',
+          buildingType: 'apartment',
+          usage: 'residential',
+          floor: 'mid',
+          finishing: 'superLuxury',
+          view: 'street',
+          buildingAge: 'new',
+          condition: 'excellent',
+          metroProximity: 'far',
+          amenities: ['elevator', 'parking'],
+          attributes: { bedrooms: '3', lift: 'available' },
+        }
+      : {
+          governorate: '',
+          district: '',
+          street: '',
+          lat: 0,
+          lng: 0,
+          area: undefined,
+          type: 'residential',
+          buildingType: 'apartment',
+          usage: 'residential',
+          floor: 'mid',
+          finishing: 'finished',
+          view: 'street',
+          buildingAge: 'mid',
+          condition: 'good',
+          metroProximity: 'far',
+          amenities: [],
+          attributes: {},
+        },
   })
 
   const watchedLat = watch('lat')

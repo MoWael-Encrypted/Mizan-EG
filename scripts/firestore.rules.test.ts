@@ -114,4 +114,93 @@ describe('Firestore security rules', () => {
       setDoc(doc(database, 'listings', 'checked'), { sourceTermsChecked: true }),
     )
   })
+
+  it('allows officer to submit draft, expert to approve and audit, and keeps approved immutable', async () => {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'valuations', 'val-1'), {
+        createdBy: 'officer-a',
+        entity: 'Entity A',
+        status: 'draft',
+      })
+    })
+
+    const officerDb = testEnvironment
+      .authenticatedContext('officer-a', { role: 'officer', entity: 'Entity A' })
+      .firestore()
+    const expertDb = testEnvironment
+      .authenticatedContext('expert-a', { role: 'expert', entity: 'Entity A' })
+      .firestore()
+
+    // Officer cannot approve, only submit draft -> in_review
+    await assertFails(
+      updateDoc(doc(officerDb, 'valuations', 'val-1'), { status: 'approved' }),
+    )
+    await assertSucceeds(
+      updateDoc(doc(officerDb, 'valuations', 'val-1'), {
+        status: 'in_review',
+        submittedAt: new Date(),
+      }),
+    )
+    await assertSucceeds(
+      setDoc(doc(officerDb, 'valuations', 'val-1', 'audit', 'aud-1'), {
+        action: 'submit_for_review',
+        by: 'officer-a',
+        at: new Date(),
+      }),
+    )
+
+    // Expert can approve, append audit, and create verification token
+    await assertSucceeds(
+      setDoc(doc(expertDb, 'valuations', 'val-1', 'audit', 'aud-2'), {
+        action: 'approve',
+        by: 'expert-a',
+        at: new Date(),
+      }),
+    )
+    await assertSucceeds(
+      updateDoc(doc(expertDb, 'valuations', 'val-1'), {
+        status: 'approved',
+        approvedAt: new Date(),
+      }),
+    )
+    await assertSucceeds(
+      setDoc(doc(expertDb, 'verifications', 'tok-1'), {
+        status: 'approved',
+        date: new Date(),
+        value: 2500000,
+      }),
+    )
+
+    // Approved valuation and audit entries are immutable
+    await assertFails(
+      updateDoc(doc(expertDb, 'valuations', 'val-1'), { status: 'rejected' }),
+    )
+    await assertFails(
+      updateDoc(doc(expertDb, 'valuations', 'val-1', 'audit', 'aud-2'), {
+        action: 'tampered',
+      }),
+    )
+  })
+
+  it('restricts API key hashes to admins only', async () => {
+    const officerDb = testEnvironment
+      .authenticatedContext('officer-a', { role: 'officer', entity: 'Entity A' })
+      .firestore()
+    const adminDb = testEnvironment
+      .authenticatedContext('admin-a', { role: 'admin', entity: 'Entity A' })
+      .firestore()
+
+    await assertFails(
+      setDoc(doc(officerDb, 'apiKeys', 'hash-1'), { entity: 'Entity A' }),
+    )
+    await assertSucceeds(
+      setDoc(doc(adminDb, 'apiKeys', 'hash-1'), {
+        entity: 'Entity A',
+        label: 'Integration key',
+        rateLimitPerMinute: 60,
+      }),
+    )
+    await assertFails(getDoc(doc(officerDb, 'apiKeys', 'hash-1')))
+    await assertSucceeds(getDoc(doc(adminDb, 'apiKeys', 'hash-1')))
+  })
 })
