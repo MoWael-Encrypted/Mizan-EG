@@ -1,0 +1,4 @@
+id,type,usage,deal,buildingType,price,currency,priceType,rentPeriod,paymentType,area,rooms,areaBasis,lat,lng,observedAt,sourceType,sourceName,sourceUrl,collectionMethod,sourceTermsChecked,isSynthetic,coordAccuracy,qualityFlags,attributes
+NC-160,residential,residential,sale,apartment,10650000,EGP,asking,,cash,185,,built,30.0074,31.4913,2026-12-11T00:00:00.000Z,ad,Bayut Egypt,https://www.bayut.eg/en/property/details-504543626.html,manual,true,false,street,,{}
+NC-181,residential,residential,sale,apartment,6905000,EGP,asking,,cash,158,,built,30.0074,31.4913,2026-12-09T00:00:00.000Z,ad,Bayut Egypt,https://www.bayut.eg/en/property/details-504555906.html,manual,true,false,street,,{}
+OCT-188,commercial,commercial,sale,officeBuilding,5000000,EGP,asking,,installment,48,,built,29.9603,30.9396,2026-12-06T00:00:00.000Z,ad,Bayut Egypt,https://www.bayut.eg/en/property/details-504535964.html,manual,true,false,street,installment_plan|new_october_subdistrict,{}

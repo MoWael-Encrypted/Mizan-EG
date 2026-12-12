@@ -1,0 +1,255 @@
+[
+  {
+    "id": "NC-008",
+    "reason": "hard quality flag",
+    "flags": [
+      "installment_plan",
+      "down_payment_listed_as_price",
+      "unclear_area"
+    ]
+  },
+  {
+    "id": "NC-010",
+    "reason": "hard quality flag",
+    "flags": [
+      "installment_plan",
+      "down_payment_listed_as_price",
+      "unclear_area",
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "NC-012",
+    "reason": "hard quality flag",
+    "flags": [
+      "potential_duplicate_ref_V5444",
+      "category_mismatch",
+      "near_duplicate_candidate"
+    ]
+  },
+  {
+    "id": "NC-025",
+    "reason": "hard quality flag",
+    "flags": [
+      "unclear_area",
+      "near_duplicate_candidate"
+    ]
+  },
+  {
+    "id": "NC-062",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "NC-063",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "NC-064",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "NC-065",
+    "reason": "hard quality flag",
+    "flags": [
+      "stale_listing_gt_30d",
+      "daily_rent_unit"
+    ]
+  },
+  {
+    "id": "NC-066",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "NC-067",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "NC-068",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "NC-069",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "OCT-002",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "installment_plan"
+    ]
+  },
+  {
+    "id": "OCT-003",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "installment_plan",
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "OCT-004",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "installment_plan",
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "OCT-005",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "installment_plan",
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "OCT-006",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "installment_plan",
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "OCT-007",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "installment_plan",
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "OCT-008",
+    "reason": "hard quality flag",
+    "flags": [
+      "unclear_area",
+      "suspicious_price"
+    ]
+  },
+  {
+    "id": "OCT-009",
+    "reason": "hard quality flag",
+    "flags": [
+      "stale_listing_gt_30d",
+      "location_border_ambiguity",
+      "unclear_area"
+    ]
+  },
+  {
+    "id": "OCT-010",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": [
+      "stale_listing_gt_30d"
+    ]
+  },
+  {
+    "id": "OCT-011",
+    "reason": "invalid schema or source terms not confirmed",
+    "flags": []
+  },
+  {
+    "id": "OCT-036",
+    "reason": "hard quality flag",
+    "flags": [
+      "installment_plan",
+      "suspicious_price"
+    ]
+  },
+  {
+    "id": "OCT-039",
+    "reason": "hard quality flag",
+    "flags": [
+      "unclear_area"
+    ]
+  },
+  {
+    "id": "OCT-060",
+    "reason": "hard quality flag",
+    "flags": [
+      "suspicious_price",
+      "statistical_outlier_ppm2"
+    ]
+  },
+  {
+    "id": "OCT-076",
+    "reason": "hard quality flag",
+    "flags": [
+      "installment_plan",
+      "suspicious_price"
+    ]
+  },
+  {
+    "id": "OCT-077",
+    "reason": "hard quality flag",
+    "flags": [
+      "installment_plan",
+      "suspicious_price"
+    ]
+  },
+  {
+    "id": "OCT-081",
+    "reason": "hard quality flag",
+    "flags": [
+      "installment_plan",
+      "suspicious_price",
+      "statistical_outlier_ppm2"
+    ]
+  },
+  {
+    "id": "OCT-086",
+    "reason": "hard quality flag",
+    "flags": [
+      "installment_plan",
+      "unclear_area"
+    ]
+  },
+  {
+    "id": "OCT-110",
+    "reason": "hard quality flag",
+    "flags": [
+      "yearly_rent_unit",
+      "suspicious_price",
+      "near_duplicate_candidate",
+      "statistical_outlier_ppm2"
+    ]
+  },
+  {
+    "id": "OCT-119",
+    "reason": "hard quality flag",
+    "flags": [
+      "daily_rent_unit",
+      "suspicious_price",
+      "unclear_area",
+      "statistical_outlier_ppm2"
+    ]
+  },
+  {
+    "id": "OCT-127",
+    "reason": "hard quality flag",
+    "flags": [
+      "installment_plan",
+      "suspicious_price"
+    ]
+  }
+]

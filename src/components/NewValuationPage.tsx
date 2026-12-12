@@ -46,6 +46,7 @@ export function NewValuationPage() {
   const [searchParams] = useSearchParams()
   const isSample = searchParams.get('sample') === '1'
   const [serverError, setServerError] = useState(false)
+  const [formError, setFormError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const {
     register,
@@ -156,7 +157,11 @@ export function NewValuationPage() {
   }
 
   async function onSubmit(values: PropertyFormValues) {
-    if (!session) return
+    setFormError(false)
+    if (!session) {
+      setServerError(true)
+      return
+    }
     setSubmitting(true)
     setServerError(false)
     try {
@@ -170,6 +175,10 @@ export function NewValuationPage() {
     }
   }
 
+  function onInvalidSubmit() {
+    setFormError(true)
+  }
+
   function handleMapChange(lat: number, lng: number) {
     setValue('lat', lat, { shouldValidate: true, shouldDirty: true })
     setValue('lng', lng, { shouldValidate: true, shouldDirty: true })
@@ -181,7 +190,7 @@ export function NewValuationPage() {
       <h1>{t('screen.newValuationTitle')}</h1>
       <p className="muted-copy">{t('screen.newValuationDescription')}</p>
 
-      <form className="property-form" onSubmit={handleSubmit(onSubmit)}>
+      <form className="property-form" onSubmit={handleSubmit(onSubmit, onInvalidSubmit)}>
         <fieldset className="form-section">
           <legend>{t('property.location')}</legend>
           <div className="form-grid">
@@ -417,6 +426,7 @@ export function NewValuationPage() {
           )}
         </fieldset>
 
+        {formError && <p className="alert alert-error" role="alert">{t('property.genericError')}</p>}
         {serverError && <p className="alert alert-error" role="alert">{t('error.engine')}</p>}
         <p className="trust-note content-notice">
           <span className="trust-icon" aria-hidden="true">✓</span>

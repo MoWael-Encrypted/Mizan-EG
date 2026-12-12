@@ -1,0 +1,14 @@
+{
+  "input": "C:/Users/wmost/Downloads/egypt_real_estate_valuation_expansion_v2 (1).csv",
+  "total": 3,
+  "accepted": 3,
+  "rejected": 0,
+  "hardFlags": [
+    "down_payment_listed_as_price",
+    "unclear_area",
+    "suspicious_price",
+    "statistical_outlier_ppm2",
+    "daily_rent_unit",
+    "category_mismatch"
+  ]
+}

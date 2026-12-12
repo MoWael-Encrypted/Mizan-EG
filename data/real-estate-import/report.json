@@ -1,0 +1,14 @@
+{
+  "input": "C:/Users/wmost/Downloads/egypt_real_estate_valuation_dataset.md",
+  "total": 191,
+  "accepted": 159,
+  "rejected": 32,
+  "hardFlags": [
+    "down_payment_listed_as_price",
+    "unclear_area",
+    "suspicious_price",
+    "statistical_outlier_ppm2",
+    "daily_rent_unit",
+    "category_mismatch"
+  ]
+}
