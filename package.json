@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts scripts/firestore.rules.test.ts\"",
-    "emulators": "firebase emulators:start --project mizan-eg --only functions,pubsub",
+    "emulators": "firebase emulators:start --project mizan-eg --only auth,firestore",
     "seed": "tsx scripts/seed.ts",
     "seed:market": "tsx scripts/seed-market.ts",
     "seed:properties": "tsx scripts/seed-properties.ts",

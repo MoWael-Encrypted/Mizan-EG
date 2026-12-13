@@ -2,7 +2,7 @@
 
 Mizan is a bilingual real-estate valuation workspace for Egyptian valuation committees. This workspace is being implemented in the phases defined in the product requirements; Phases 0 (setup) and 1 (core valuation) are available.
 
-## Phase 0 included
+## Existing foundation
 
 - React, TypeScript, Vite, Tailwind CSS, and React Router.
 - Arabic-first/English UI with a persisted language choice and RTL/LTR switching.
@@ -16,6 +16,8 @@ Mizan is a bilingual real-estate valuation workspace for Egyptian valuation comm
 - Firestore-backed draft valuations with a comparable list, source dates, and a printable-ready result view.
 
 The login lockout is currently a browser-side demo safeguard; server-enforced throttling, MFA, App Check enforcement, and committee approval workflows are required before production use. Phases 2–5 remain to be implemented.
+
+The login lockout is currently a browser-side demo safeguard. Production use still requires approved accounts, App Check configuration, MFA review, and operational governance.
 
 ## Local setup
 
@@ -61,7 +63,24 @@ The supplied Firebase web-app configuration is stored in the ignored `.env.produ
 
 ```powershell
 npm run build
-firebase deploy --only hosting,firestore --project production
+firebase deploy --only hosting --project production
 ```
+
+The main Firebase project stays on Spark. Do not deploy Functions, Storage, or phone authentication to `mizan-eg`. The API runs locally with the Admin SDK (`npm run api:serve`) unless a separately approved external hosting arrangement is used.
+
+## Environment and emulator switch
+
+Copy `.env.example` to an uncommitted `.env.local`. The application uses the real `mizan-eg` project by default. Set `VITE_USE_EMULATOR=true` for emulator tests and seed experiments. The old plural `VITE_USE_EMULATORS` name is deprecated and is no longer read.
+
+## App Check setup
+
+App Check must remain enforced; do not disable it to make localhost work.
+
+1. In Firebase Console, open **App Check**, select the `mizan-eg` web app, and register the production reCAPTCHA provider/site key.
+2. Add that site key as `VITE_APP_CHECK_SITE_KEY` in the uncommitted local/production environment file.
+3. For localhost, run the app with `VITE_APP_CHECK_DEBUG_TOKEN=true` once. Firebase logs a debug token in the browser console.
+4. Copy that token into Firebase Console -> App Check -> the web app -> **Manage debug tokens**.
+5. Replace the local value with the registered token in `VITE_APP_CHECK_DEBUG_TOKEN` and restart Vite. The localhost debug provider remains enabled; hosted builds use the production provider.
+6. Add the hosted domain as an authorized Auth domain and verify App Check enforcement before the demo.
 
 The deployment command has not been run: Phases 2–5 are incomplete, and production auth claims/accounts, App Check enforcement, MFA, and server-side login throttling still need setup.
