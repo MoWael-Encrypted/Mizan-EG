@@ -15,6 +15,12 @@ import {
   loadZoneDescriptors,
   saveAdminConfig,
 } from '../services/government'
+import {
+  estimatedDailyReadLimit,
+  isHeavyActionBlocked,
+  loadTodayUsage,
+  type UsageSummary,
+} from '../services/usage'
 
 export function AdminPage() {
   const { t, i18n } = useTranslation()
@@ -37,6 +43,7 @@ export function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState(false)
+  const [usage, setUsage] = useState<UsageSummary | null>(null)
 
   useEffect(() => {
     let active = true
@@ -45,8 +52,9 @@ export function AdminPage() {
       loadZoneDescriptors(),
       loadAllZoneStats(800),
       loadValuationsMetrics(),
+      loadTodayUsage(),
     ])
-      .then(([cfg, loadedZones, loadedStats, metrics]) => {
+      .then(([cfg, loadedZones, loadedStats, metrics, todayUsage]) => {
         if (!active) return
         setAskingDiscount(String(cfg.askingDiscount))
         setInstallmentRate(
@@ -61,6 +69,7 @@ export function AdminPage() {
         setZones(loadedZones)
         setZoneStats(loadedStats)
         setValuationMetrics(metrics)
+        setUsage(todayUsage)
       })
       .catch(() => {
         if (active) setError(true)
@@ -141,6 +150,19 @@ export function AdminPage() {
           <strong>{staleZonesCount}</strong>
         </article>
       </div>
+
+      {usage && isHeavyActionBlocked(usage) && (
+        <p className="alert alert-warning" role="alert">{t('common.usageWarning')}</p>
+      )}
+      <section className="content-card">
+        <h2>{t('common.estimatedReadsToday', {
+          reads: usage?.estimatedReads ?? 0,
+          limit: estimatedDailyReadLimit,
+        })}</h2>
+        <p className="muted-copy">
+          {t('common.estimatedWritesToday', { writes: usage?.estimatedWrites ?? 0 })}
+        </p>
+      </section>
 
       <section className="content-card">
         <h2>{t('admin.configTitle')}</h2>

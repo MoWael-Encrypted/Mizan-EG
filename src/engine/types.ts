@@ -136,6 +136,7 @@ export interface EngineConfig {
   installmentDiscountRateAnnual?: number | null
   poiEnrichmentEnabled?: boolean
   zoneStatsUpdatedAt?: Date
+  listingsPerQuery?: number
 }
 
 export interface ValuationComparable extends ComparableListing {

@@ -19,6 +19,19 @@ export interface BuildingStatRecord {
   isSynthetic: boolean
 }
 
+export interface ZoneStatRecord {
+  id: string
+  zoneId: string
+  usage: UsageType
+  buildingType: BuildingType
+  deal: DealType
+  month: string
+  weightedMedianPricePerUnit: number
+  method: 'weighted_median'
+  count: number
+  isSynthetic: boolean
+}
+
 function weightedMedian(records: Array<{ value: number; weight: number }>): number {
   const sorted = [...records].sort((first, second) => first.value - second.value)
   const totalWeight = sorted.reduce((total, record) => total + record.weight, 0)
@@ -137,4 +150,72 @@ export function aggregateBuildingStats(
   }
 
   return results
+}
+
+export function aggregateZoneStats(
+  listings: ComparableListing[],
+  options: { now?: Date; askingDiscount?: number } = {},
+): ZoneStatRecord[] {
+  const now = options.now ?? new Date()
+  const askingDiscount = options.askingDiscount ?? 0.93
+  const seenDedupDates = new Map<string, Date>()
+  const buckets = new Map<string, {
+    zoneId: string
+    usage: UsageType
+    buildingType: BuildingType
+    deal: DealType
+    month: string
+    records: Array<{ value: number; weight: number }>
+    isSynthetic: boolean
+  }>()
+
+  for (const listing of listings) {
+    if (!listing.zoneId) continue
+    const quality = evaluateListingQuality(listing, { now, seenDedupDates })
+    if (!quality.accepted) continue
+    const units = listing.type === 'hotel' ? (listing.rooms ?? 0) : listing.area
+    if (units <= 0) continue
+    const rawPrice =
+      listing.deal === 'rent' && listing.rentPeriod === 'yearly'
+        ? listing.price / 12
+        : listing.paymentType === 'installment'
+          ? (listing.pvPrice ?? 0)
+          : listing.price
+    if (rawPrice <= 0) continue
+    const effectivePrice = listing.priceType === 'asking' ? rawPrice * askingDiscount : rawPrice
+    const ageDays = Math.max(0, (now.getTime() - listing.observedAt.getTime()) / 86_400_000)
+    const sourceWeight = listing.sourceType === 'transaction' || listing.sourceType === 'auction'
+      ? 1
+      : listing.sourceType === 'official' ? 0.9 : 0.6
+    const month = `${listing.observedAt.getFullYear()}-${String(listing.observedAt.getMonth() + 1).padStart(2, '0')}`
+    const id = `${listing.zoneId}_${listing.usage}_${listing.buildingType}_${listing.deal}_${month}`
+    const existing = buckets.get(id) ?? {
+      zoneId: listing.zoneId,
+      usage: listing.usage,
+      buildingType: listing.buildingType,
+      deal: listing.deal,
+      month,
+      records: [],
+      isSynthetic: listing.isSynthetic,
+    }
+    existing.records.push({
+      value: effectivePrice / units,
+      weight: Math.exp(-ageDays / 180) * sourceWeight,
+    })
+    existing.isSynthetic = existing.isSynthetic || listing.isSynthetic
+    buckets.set(id, existing)
+  }
+
+  return [...buckets.entries()].map(([id, bucket]) => ({
+    id,
+    zoneId: bucket.zoneId,
+    usage: bucket.usage,
+    buildingType: bucket.buildingType,
+    deal: bucket.deal,
+    month: bucket.month,
+    weightedMedianPricePerUnit: weightedMedian(bucket.records),
+    method: 'weighted_median',
+    count: bucket.records.length,
+    isSynthetic: bucket.isSynthetic,
+  }))
 }

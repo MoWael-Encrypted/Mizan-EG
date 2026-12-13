@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { runLeaveOneOutEvaluation, type LeaveOneOutEvaluationReport } from '../engine/evaluation'
 import { loadMarketListingsForBatch } from '../services/government'
 import { loadEngineConfig } from '../services/valuation'
+import { isHeavyActionBlocked, loadTodayUsage } from '../services/usage'
 
 function fmtPct(value: number | null): string {
   if (value === null) return '—'
@@ -14,11 +15,22 @@ export function EvaluationPage() {
   const [report, setReport] = useState<LeaveOneOutEvaluationReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [heavyBlocked, setHeavyBlocked] = useState(false)
 
   useEffect(() => {
     let active = true
-    Promise.all([loadMarketListingsForBatch(600), loadEngineConfig()])
-      .then(([listings, config]) => {
+    loadTodayUsage()
+      .then((usage) => {
+        if (isHeavyActionBlocked(usage)) {
+          setHeavyBlocked(true)
+          setLoading(false)
+          return null
+        }
+        return Promise.all([loadMarketListingsForBatch(600), loadEngineConfig()])
+      })
+      .then((result) => {
+        if (!result) return
+        const [listings, config] = result
         if (!active) return
         setReport(runLeaveOneOutEvaluation(listings, config, { maxSamples: 180 }))
       })
@@ -41,6 +53,8 @@ export function EvaluationPage() {
         <h1>{t('evaluation.title')}</h1>
         <p className="muted-copy">{t('evaluation.description')}</p>
       </div>
+
+      {heavyBlocked && <p className="alert alert-warning" role="alert">{t('common.usageWarning')}</p>}
 
       {error && <p className="alert alert-error">{t('common.error')}</p>}
 

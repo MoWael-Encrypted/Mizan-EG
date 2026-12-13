@@ -129,6 +129,7 @@ export async function seedZones(db: Firestore): Promise<void> {
     incomeCapRates: Object.fromEntries(propertyTypes.map((propertyType) => [propertyType, null])),
     coefficients,
     coefficientStatus: 'default',
+    limits: { listingsPerQuery: 120 },
     version: 'demo-1',
   })
   await batch.commit()

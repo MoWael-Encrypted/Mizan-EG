@@ -126,6 +126,28 @@ service cloud.firestore {
       allow write: if hasRole('admin');
     }
 
+    match /usage/{usageId} {
+      allow get: if canReadMarketData();
+      allow list: if hasRole('admin');
+      allow create: if canReadMarketData()
+        && request.resource.data.keys().hasOnly([
+          'estimatedReads', 'estimatedWrites', 'valuationCount', 'importCount', 'updatedAt'
+        ])
+        && request.resource.data.estimatedReads is number
+        && request.resource.data.estimatedWrites is number
+        && request.resource.data.valuationCount is number
+        && request.resource.data.importCount is number;
+      allow update: if canReadMarketData()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'estimatedReads', 'estimatedWrites', 'valuationCount', 'importCount', 'updatedAt'
+        ])
+        && request.resource.data.estimatedReads is number
+        && request.resource.data.estimatedWrites is number
+        && request.resource.data.valuationCount is number
+        && request.resource.data.importCount is number;
+      allow delete: if false;
+    }
+
     match /apiKeys/{keyHash} {
       allow read, create, update: if hasRole('admin');
       allow delete: if false;

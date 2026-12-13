@@ -586,6 +586,11 @@
     "trend12m": "12-month change"
   },
   "common": {
+    "estimatedReadsToday": "Estimated reads today: {{reads}} of 50,000",
+    "estimatedWritesToday": "Estimated writes today: {{writes}}",
+    "usageWarning": "Read budget is above 80%; bulk import and evaluation are blocked.",
+    "usageUnavailable": "Usage counters are unavailable. Heavy actions remain blocked until the budget is known.",
+    "statsLastRun": "Last statistics refresh",
     "email": "Email address",
     "password": "Password",
     "loading": "Loading...",

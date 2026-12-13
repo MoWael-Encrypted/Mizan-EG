@@ -1,10 +1,11 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createCsvAdapter } from '../adapters/csvAdapter'
 import { evaluateBatchQuality, type BatchQualitySummary } from '../engine/quality'
 import { buildingTypes, propertyTypes, usageTypes, type ComparableListing } from '../engine/types'
 import { extractListingFromAd, type AdExtractionResult } from '../services/ai'
 import { importValidatedListings } from '../services/importListings'
+import { isHeavyActionBlocked, loadTodayUsage } from '../services/usage'
 
 export function ImportPage() {
   const { t, i18n } = useTranslation()
@@ -25,6 +26,13 @@ export function ImportPage() {
   const [adSaved, setAdSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const [heavyBlocked, setHeavyBlocked] = useState(false)
+
+  useEffect(() => {
+    void loadTodayUsage()
+      .then((usage) => setHeavyBlocked(isHeavyActionBlocked(usage)))
+      .catch(() => setHeavyBlocked(true))
+  }, [])
 
   async function handleExtractAd(event: FormEvent) {
     event.preventDefault()
@@ -43,7 +51,7 @@ export function ImportPage() {
   }
 
   async function handleSaveAdListing() {
-    if (!adDraft || !adTermsConfirmed) return
+    if (heavyBlocked || !adDraft || !adTermsConfirmed) return
     setBusy(true)
     setError(false)
     try {
@@ -118,7 +126,7 @@ export function ImportPage() {
   }
 
   async function handleSaveToFirestore() {
-    if (previewListings.length === 0) return
+    if (heavyBlocked || previewListings.length === 0) return
     setBusy(true)
     setError(false)
     try {
@@ -140,6 +148,7 @@ export function ImportPage() {
 
   return (
     <section className="page-stack">
+      {heavyBlocked && <p className="alert alert-warning" role="alert">{t('common.usageWarning')}</p>}
       <div>
         <span className="data-badge">{t('import.csvTitle')}</span>
         <p className="eyebrow">{t('brand.name')}</p>
@@ -304,7 +313,7 @@ export function ImportPage() {
               <button
                 type="button"
                 className="button button-primary"
-                disabled={busy || !adTermsConfirmed}
+                disabled={heavyBlocked || busy || !adTermsConfirmed}
                 onClick={() => void handleSaveAdListing()}
               >
                 {t('import.confirmSaveAd')}
@@ -325,7 +334,7 @@ export function ImportPage() {
               type="button"
               className="button button-primary"
               onClick={() => void handleSaveToFirestore()}
-              disabled={busy || summary.acceptedCount === 0}
+              disabled={heavyBlocked || busy || summary.acceptedCount === 0}
             >
               {t('import.saveAccepted')}
             </button>

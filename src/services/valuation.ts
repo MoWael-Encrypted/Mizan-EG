@@ -15,6 +15,8 @@ import { z } from 'zod'
 import { computePoiDistances } from '../engine/poi'
 import { db } from '../lib/firebase'
 import { calculateDualValuation } from '../engine/valuation'
+import { getOrLoadCell } from './cellCache'
+import { estimateValuationReads, recordUsage } from './usage'
 import {
   buildingTypes,
   factorKeys,
@@ -70,6 +72,7 @@ const configSchema = z.object({
   installmentDiscountRateAnnual: z.number().nonnegative().nullable(),
   poiEnrichmentEnabled: z.boolean().optional(),
   zoneStatsUpdatedAt: z.instanceof(Timestamp).optional(),
+  limits: z.object({ listingsPerQuery: z.number().int().positive().max(120) }).optional(),
   coefficients: z.record(
     z.string(),
     z.record(z.string(), z.record(z.string(), z.number())),
@@ -139,6 +142,7 @@ export async function loadEngineConfig(): Promise<EngineConfig> {
     installmentDiscountRateAnnual: parsed.installmentDiscountRateAnnual,
     poiEnrichmentEnabled: parsed.poiEnrichmentEnabled,
     zoneStatsUpdatedAt: parsed.zoneStatsUpdatedAt?.toDate(),
+    listingsPerQuery: parsed.limits?.listingsPerQuery ?? 120,
   }
 }
 
@@ -204,34 +208,45 @@ async function loadZones(): Promise<ZoneBoundary[]> {
   )
 }
 
-async function loadListings(subject: SubjectProperty): Promise<ComparableListing[]> {
+async function loadListings(subject: SubjectProperty, listingsPerQuery: number): Promise<{
+  listings: ComparableListing[]
+  cellsRead: number
+  cacheHits: number
+}> {
   const bounds = geohashQueryBounds([subject.lat, subject.lng], 25_000)
   const listingCollection = collection(db, 'listings')
   const found = new Map<string, ComparableListing>()
+  let cellsRead = 0
+  let cacheHits = 0
 
   for (const [start, end] of bounds) {
-    const remaining = 500 - found.size
-    if (remaining <= 0) break
-
-    const snapshot = await getDocs(
-      query(
-        listingCollection,
-        where('geohash', '>=', start),
-        where('geohash', '<=', end),
-        limit(remaining),
-      ),
-    )
-    for (const listingDocument of snapshot.docs) {
-      const parsed = listingSchema.parse(listingDocument.data())
-      found.set(listingDocument.id, {
-        ...parsed,
-        id: listingDocument.id,
-        observedAt: parsed.observedAt.toDate(),
-        attributes: parsed.attributes,
+    const cacheKey = `listings:${start}:${end}:${listingsPerQuery}`
+    const cached = await getOrLoadCell(cacheKey, async () => {
+      cellsRead += 1
+      const snapshot = await getDocs(
+        query(
+          listingCollection,
+          where('geohash', '>=', start),
+          where('geohash', '<=', end),
+          limit(listingsPerQuery),
+        ),
+      )
+      return snapshot.docs.map((listingDocument) => {
+        const parsed = listingSchema.parse(listingDocument.data())
+        return {
+          ...parsed,
+          id: listingDocument.id,
+          observedAt: parsed.observedAt.toDate(),
+          attributes: parsed.attributes,
+        }
       })
+    })
+    if (cached.fromCache) cacheHits += 1
+    for (const listing of cached.value) {
+      found.set(listing.id, listing)
     }
   }
-  return [...found.values()]
+  return { listings: [...found.values()], cellsRead, cacheHits }
 }
 
 function stripUndefined<T>(value: T): T {
@@ -276,8 +291,8 @@ export async function createValuation(
   const [config, zones] = await Promise.all([loadEngineConfig(), loadZones()])
   const subject = toSubject(values)
   subject.zoneId = findContainingZone(subject.lat, subject.lng, zones)
-  const listings = await loadListings(subject)
-  const result = calculateDualValuation(subject, listings, config)
+  const candidateLoad = await loadListings(subject, config.listingsPerQuery ?? 120)
+  const result = calculateDualValuation(subject, candidateLoad.listings, config)
   const batch = writeBatch(db)
   const propertyRef = doc(collection(db, 'properties'))
   const valuationRef = doc(collection(db, 'valuations'))
@@ -346,5 +361,13 @@ export async function createValuation(
     createdAt: serverTimestamp(),
   })
   await batch.commit()
+  await recordUsage({
+    estimatedReads: estimateValuationReads(
+      candidateLoad.cellsRead,
+      config.listingsPerQuery ?? 120,
+    ),
+    estimatedWrites: 2 + (config.poiEnrichmentEnabled ? 1 : 0),
+    kind: 'valuation',
+  })
   return valuationRef.id
 }

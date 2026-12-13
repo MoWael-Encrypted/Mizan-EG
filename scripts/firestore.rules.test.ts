@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, increment, setDoc, updateDoc } from 'firebase/firestore'
 
 let testEnvironment: RulesTestEnvironment
 
@@ -113,6 +113,35 @@ describe('Firestore security rules', () => {
     await assertSucceeds(
       setDoc(doc(database, 'listings', 'checked'), { sourceTermsChecked: true }),
     )
+  })
+
+  it('allows daily usage counters for authenticated roles but not unauthenticated users', async () => {
+    const unauthenticated = testEnvironment.unauthenticatedContext().firestore()
+    await assertFails(
+      setDoc(doc(unauthenticated, 'usage', '2026-12-13'), {
+        estimatedReads: 1,
+        estimatedWrites: 1,
+        valuationCount: 1,
+        importCount: 0,
+      }),
+    )
+
+    const officer = testEnvironment
+      .authenticatedContext('officer-a', { role: 'officer', entity: 'Entity A' })
+      .firestore()
+    const admin = testEnvironment
+      .authenticatedContext('admin-a', { role: 'admin', entity: 'Entity A' })
+      .firestore()
+    const usageRef = doc(officer, 'usage', '2026-12-13')
+    await assertSucceeds(setDoc(usageRef, {
+      estimatedReads: 120,
+      estimatedWrites: 2,
+      valuationCount: 1,
+      importCount: 0,
+    }))
+    await assertSucceeds(updateDoc(usageRef, { estimatedReads: increment(120) }))
+    await assertSucceeds(getDoc(doc(admin, 'usage', '2026-12-13')))
+    await assertFails(updateDoc(usageRef, { estimatedReads: 1, unexpected: true }))
   })
 
   it('allows officer to submit draft, expert to approve and audit, and keeps approved immutable', async () => {

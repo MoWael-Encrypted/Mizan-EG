@@ -1,5 +1,5 @@
 import { Timestamp, getFirestore } from 'firebase-admin/firestore'
-import { aggregateBuildingStats } from '../src/engine/buildingStats'
+import { aggregateBuildingStats, aggregateZoneStats } from '../src/engine/buildingStats'
 import type { ComparableListing } from '../src/engine/types'
 import { initFirebaseAdmin, readArg, resolveProjectId } from './provision-lib'
 
@@ -48,6 +48,7 @@ async function main(): Promise<void> {
   }
 
   const buildingStats = aggregateBuildingStats(listings, { now, minValidRecords: 3 })
+  const zoneStats = aggregateZoneStats(listings)
   let batch = db.batch()
   let count = 0
   for (const stat of buildingStats) {
@@ -64,12 +65,52 @@ async function main(): Promise<void> {
   }
   if (count % 400 !== 0) await batch.commit()
 
+  let zoneBatch = db.batch()
+  let zoneCount = 0
+  for (const stat of zoneStats) {
+    const { id, ...fields } = stat
+    zoneBatch.set(db.collection('zoneStats').doc(id), {
+      ...fields,
+      updatedAt: Timestamp.fromDate(now),
+    })
+    zoneCount += 1
+    if (zoneCount % 400 === 0) {
+      await zoneBatch.commit()
+      zoneBatch = db.batch()
+    }
+  }
+  if (zoneCount % 400 !== 0) await zoneBatch.commit()
+
+  const zonesSnapshot = await db.collection('zones').get()
+  const refreshedZoneIds = new Set(zoneStats.map((stat) => stat.zoneId))
+  let staleZoneCount = 0
+  let zoneFlagBatch = db.batch()
+  let zoneFlagCount = 0
+  for (const zoneDocument of zonesSnapshot.docs) {
+    const stale = !refreshedZoneIds.has(zoneDocument.id)
+    if (stale) staleZoneCount += 1
+    zoneFlagBatch.update(zoneDocument.ref, {
+      statsStale: stale,
+      statsUpdatedAt: Timestamp.fromDate(now),
+    })
+    zoneFlagCount += 1
+    if (zoneFlagCount % 400 === 0) {
+      await zoneFlagBatch.commit()
+      zoneFlagBatch = db.batch()
+    }
+  }
+  if (zoneFlagCount % 400 !== 0) await zoneFlagBatch.commit()
+
   await db.collection('config').doc('coefficients').set(
-    { zoneStatsUpdatedAt: Timestamp.fromDate(now) },
+    {
+      zoneStatsUpdatedAt: Timestamp.fromDate(now),
+      statsLastRunAt: Timestamp.fromDate(now),
+      staleZoneCount,
+    },
     { merge: true },
   )
 
-  console.log(`Refreshed stats from ${listings.length} listings (${count} buildingStats written).`)
+  console.log(`Refreshed stats from ${listings.length} listings (${zoneCount} zoneStats, ${count} buildingStats, ${staleZoneCount} stale zones).`)
 }
 
 void main().catch((error: unknown) => {

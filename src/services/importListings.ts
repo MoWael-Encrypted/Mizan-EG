@@ -3,6 +3,7 @@ import { geohashForLocation } from 'geofire-common'
 import { evaluateBatchQuality, type BatchQualitySummary } from '../engine/quality'
 import type { ComparableListing } from '../engine/types'
 import { db } from '../lib/firebase'
+import { recordUsage } from './usage'
 
 export async function importValidatedListings(
   listings: ComparableListing[],
@@ -56,6 +57,12 @@ export async function importValidatedListings(
     }
   }
   if (writes > 0) await batch.commit()
+
+  await recordUsage({
+    estimatedReads: listings.length,
+    estimatedWrites: accepted.length,
+    kind: 'import',
+  })
 
   return { importedCount: accepted.length, summary }
 }
