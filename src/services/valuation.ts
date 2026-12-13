@@ -5,10 +5,13 @@ import {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
+  startAfter,
   where,
   writeBatch,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore'
 import { geohashQueryBounds } from 'geofire-common'
 import { z } from 'zod'
@@ -204,32 +207,42 @@ async function loadZones(): Promise<ZoneBoundary[]> {
   )
 }
 
-async function loadListings(subject: SubjectProperty): Promise<ComparableListing[]> {
+const listingPageSize = 500
+
+// The engine only compares listings with the same type, usage and building type, so
+// filter on those in the query and read every match: a cap would drop comparables.
+export async function loadListings(subject: SubjectProperty): Promise<ComparableListing[]> {
   const bounds = geohashQueryBounds([subject.lat, subject.lng], 25_000)
   const listingCollection = collection(db, 'listings')
   const found = new Map<string, ComparableListing>()
 
   for (const [start, end] of bounds) {
-    const remaining = 500 - found.size
-    if (remaining <= 0) break
-
-    const snapshot = await getDocs(
-      query(
-        listingCollection,
-        where('geohash', '>=', start),
-        where('geohash', '<=', end),
-        limit(remaining),
-      ),
-    )
-    for (const listingDocument of snapshot.docs) {
-      const parsed = listingSchema.parse(listingDocument.data())
-      found.set(listingDocument.id, {
-        ...parsed,
-        id: listingDocument.id,
-        observedAt: parsed.observedAt.toDate(),
-        attributes: parsed.attributes,
-      })
-    }
+    let cursor: QueryDocumentSnapshot | undefined
+    do {
+      const snapshot = await getDocs(
+        query(
+          listingCollection,
+          where('type', '==', subject.type),
+          where('usage', '==', subject.usage),
+          where('buildingType', '==', subject.buildingType),
+          where('geohash', '>=', start),
+          where('geohash', '<=', end),
+          orderBy('geohash'),
+          ...(cursor ? [startAfter(cursor)] : []),
+          limit(listingPageSize),
+        ),
+      )
+      for (const listingDocument of snapshot.docs) {
+        const parsed = listingSchema.parse(listingDocument.data())
+        found.set(listingDocument.id, {
+          ...parsed,
+          id: listingDocument.id,
+          observedAt: parsed.observedAt.toDate(),
+          attributes: parsed.attributes,
+        })
+      }
+      cursor = snapshot.docs.length === listingPageSize ? snapshot.docs.at(-1) : undefined
+    } while (cursor)
   }
   return [...found.values()]
 }

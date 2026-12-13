@@ -29,11 +29,18 @@ export interface ZonePriceRecord {
   isSynthetic: boolean
 }
 
+export type ListingFilter = Pick<SubjectProperty, 'type' | 'usage' | 'buildingType'>
+
 export interface ApiDataStore {
   getApiKeyByHash(keyHash: string): Promise<ApiKeyRecord | null>
   getEngineConfig(): Promise<EngineConfig>
   findZoneIdForPoint(lat: number, lng: number): Promise<string | undefined>
-  queryNearbyListings(lat: number, lng: number, radiusMeters: number): Promise<ComparableListing[]>
+  queryNearbyListings(
+    lat: number,
+    lng: number,
+    radiusMeters: number,
+    filter: ListingFilter,
+  ): Promise<ComparableListing[]>
   queryZonePrices(filters: {
     usage?: string
     deal?: string
@@ -169,7 +176,7 @@ export async function handleV1Request(
     const [config, zoneId, listings] = await Promise.all([
       store.getEngineConfig(),
       store.findZoneIdForPoint(parsed.data.lat, parsed.data.lng),
-      store.queryNearbyListings(parsed.data.lat, parsed.data.lng, 25_000),
+      store.queryNearbyListings(parsed.data.lat, parsed.data.lng, 25_000, parsed.data),
     ])
 
     const subject = toSubject(parsed.data, zoneId)
@@ -206,7 +213,7 @@ export async function handleV1Request(
       parsed.data.items.map(async (item) => {
         const [zoneId, listings] = await Promise.all([
           store.findZoneIdForPoint(item.lat, item.lng),
-          store.queryNearbyListings(item.lat, item.lng, 25_000),
+          store.queryNearbyListings(item.lat, item.lng, 25_000, item),
         ])
         const dual = calculateDualValuation(toSubject(item, zoneId), listings, config, now)
         return { zoneId: zoneId ?? null, ...dual }
