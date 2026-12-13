@@ -19,6 +19,8 @@ import {
   type PropertyFormValues,
 } from '../engine/propertySchema'
 import { useAuth } from '../auth/context'
+import type { DescribedProperty } from '../engine/describeProperty'
+import { DescribeProperty } from './DescribeProperty'
 import { createValuation } from '../services/valuation'
 import { LocationPicker } from './LocationPicker'
 import { SearchableSelect, type SearchableSelectOption } from './SearchableSelect'
@@ -156,6 +158,23 @@ export function NewValuationPage() {
     }
   }
 
+  function applyDescription(fields: DescribedProperty) {
+    const options = { shouldDirty: true }
+    const { rooms, type, buildingType, ...rest } = fields
+    if (type) {
+      setValue('type', type, options)
+      setValue('usage', type === 'land' ? 'mixed' : type, options)
+      setValue('buildingType', buildingType ?? buildingTypesByProperty[type][0], options)
+    }
+    for (const [key, value] of Object.entries(rest)) {
+      setValue(key as keyof typeof rest, value, options)
+    }
+    if (rooms) {
+      if ((type ?? propertyType) === 'hotel') setValue('rooms', rooms, options)
+      else setValue('attributes.bedrooms', String(rooms), options)
+    }
+  }
+
   async function onSubmit(values: PropertyFormValues) {
     setFormError(false)
     if (!session) {
@@ -189,6 +208,8 @@ export function NewValuationPage() {
       <p className="eyebrow">{t('brand.name')}</p>
       <h1>{t('screen.newValuationTitle')}</h1>
       <p className="muted-copy">{t('screen.newValuationDescription')}</p>
+
+      <DescribeProperty onApply={applyDescription} />
 
       <form className="property-form" onSubmit={handleSubmit(onSubmit, onInvalidSubmit)}>
         <fieldset className="form-section">

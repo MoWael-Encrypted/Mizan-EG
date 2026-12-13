@@ -2365,3 +2365,13 @@ a {
     break-inside: avoid;
   }
 }
+
+.describe-box { margin-block: 1rem 1.5rem; padding: 1.25rem; border: 2px solid var(--accent); border-radius: 12px; background: linear-gradient(135deg, #e9f8f6, #ffffff); }
+.describe-box h2 { margin: 0 0 0.25rem; color: var(--primary); font-size: 1.25rem; }
+.describe-box textarea { width: 100%; min-height: 5rem; padding: 0.75rem; border: 1px solid #c8d5df; border-radius: 8px; font: inherit; resize: vertical; }
+.describe-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block-start: 0.75rem; }
+.describe-actions button { padding: 0.6rem 1.2rem; border: 1px solid var(--primary); border-radius: 8px; background: #fff; color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; }
+.describe-actions button:last-child { background: var(--primary); color: #fff; }
+.describe-actions button:disabled { opacity: 0.55; cursor: default; }
+.describe-result { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.75rem; }
+.describe-result span { padding: 0.25rem 0.7rem; border-radius: 999px; background: #fff; border: 1px solid var(--accent); font-size: 0.9rem; }

@@ -1,4 +1,4 @@
-import { getApp, getApps, initializeApp } from 'firebase/app'
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import {
@@ -15,6 +15,7 @@ declare global {
 
 const useEmulators =
   import.meta.env.VITE_USE_EMULATOR === 'true' ||
+  import.meta.env.MODE === 'emulator' ||
   (import.meta.env.MODE === 'test' && import.meta.env.VITE_USE_EMULATOR !== 'false')
 
 function requiredEnvironmentValue(name: string, value: string | undefined): string {
@@ -62,13 +63,25 @@ export const db =
     : getFirestore(app)
 export const isUsingEmulators = useEmulators
 
-if (typeof window !== 'undefined' && !useEmulators && import.meta.env.VITE_APP_CHECK_SITE_KEY) {
+// Gemini has no emulator. With a local database, AI calls still go to the real
+// Firebase project when its web config is provided; otherwise AI features are off.
+function createAiAppForEmulators(): FirebaseApp | null {
+  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY
+  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
+  const appId = import.meta.env.VITE_FIREBASE_APP_ID
+  if (import.meta.env.MODE === 'test' || !apiKey || !projectId || !appId) return null
+  return initializeApp({ apiKey, projectId, appId }, 'ai')
+}
+
+export const aiApp: FirebaseApp | null = useEmulators ? createAiAppForEmulators() : app
+
+if (typeof window !== 'undefined' && aiApp && import.meta.env.VITE_APP_CHECK_SITE_KEY) {
   const isLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname)
   if (isLocalhost) {
     globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN =
       import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN || true
   }
-  initializeAppCheck(app, {
+  initializeAppCheck(aiApp, {
     provider: new ReCaptchaV3Provider(import.meta.env.VITE_APP_CHECK_SITE_KEY),
     isTokenAutoRefreshEnabled: true,
   })

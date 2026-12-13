@@ -91,6 +91,21 @@
     "verifyDescription": "The verification page shows report status and an approved valuation summary only.",
     "verifyPending": "The report summary will appear after verification is connected to approval data."
   },
+  "describe": {
+    "title": "Describe the property",
+    "hint": "Say or type it in Arabic or English. Mizan fills the form for you.",
+    "placeholder": "e.g. 150 m² apartment in the 5th Settlement, third floor, super lux, with a lift and parking",
+    "voice": "Speak",
+    "listening": "Listening…",
+    "read": "Fill the form",
+    "reading": "Reading…",
+    "ai": "Read by AI",
+    "rules": "Basic reading (AI unavailable)",
+    "nothing": "No property details were recognised. Add the type, area or district.",
+    "next": "Check the fields below, then pin the property on the map.",
+    "voiceNote": "Voice input uses your browser’s speech service.",
+    "voiceError": "Voice input failed. Type the description instead."
+  },
   "property": {
     "details": "Property details",
     "location": "Property location",
