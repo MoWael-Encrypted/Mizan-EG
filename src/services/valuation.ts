@@ -29,6 +29,7 @@ import {
   type SubjectProperty,
   type ValuationCalculation,
 } from '../engine/types'
+import { listingStatusValues, areaUnitValues } from '../engine/dataDictionary'
 import type { PropertyFormValues } from '../engine/propertySchema'
 
 const listingSchema = z.object({
@@ -52,24 +53,36 @@ const listingSchema = z.object({
   area: z.number().positive(),
   rooms: z.number().int().positive().optional(),
   areaBasis: z.enum(['land', 'built']).optional(),
-  areaUnit: z.literal('m2'),
+  areaUnit: z.enum(areaUnitValues),
+  status: z.enum(listingStatusValues),
   lat: z.number().min(22).max(32),
   lng: z.number().min(24.5).max(37),
   observedAt: z.instanceof(Timestamp),
+  transactionDate: z.instanceof(Timestamp).nullable().optional(),
   sourceType: z.enum(['transaction', 'auction', 'official', 'ad', 'internal']),
   sourceName: z.string().min(1),
   sourceUrl: z.string().min(1),
+  dedupKey: z.string().min(1),
   collectionMethod: z.enum(['manual', 'automated', 'licensed', 'field', 'synthetic']),
   sourceTermsChecked: z.boolean(),
   isSynthetic: z.boolean(),
   coordAccuracy: z.enum(['exact', 'street', 'district', 'governorate']),
   qualityFlags: z.array(z.string()).default([]),
   attributes: z.record(z.string(), z.string()).default({}),
+}).superRefine((value, context) => {
+  if (value.deal === 'rent' && !value.rentPeriod) {
+    context.addIssue({ code: 'custom', path: ['rentPeriod'], message: 'Rent listings require rentPeriod.' })
+  }
+  if (!value.sourceTermsChecked) {
+    context.addIssue({ code: 'custom', path: ['sourceTermsChecked'], message: 'Unchecked source terms cannot enter production.' })
+  }
 })
 
 const configSchema = z.object({
   askingDiscount: z.number().positive().max(1),
   installmentDiscountRateAnnual: z.number().nonnegative().nullable(),
+  installmentDiscountRateSource: z.string().optional(),
+  installmentDiscountRateConfirmedAt: z.instanceof(Timestamp).nullable().optional(),
   poiEnrichmentEnabled: z.boolean().optional(),
   zoneStatsUpdatedAt: z.instanceof(Timestamp).optional(),
   limits: z.object({ listingsPerQuery: z.number().int().positive().max(120) }).optional(),
@@ -237,6 +250,7 @@ async function loadListings(subject: SubjectProperty, listingsPerQuery: number):
           ...parsed,
           id: listingDocument.id,
           observedAt: parsed.observedAt.toDate(),
+          transactionDate: parsed.transactionDate?.toDate() ?? null,
           attributes: parsed.attributes,
         }
       })

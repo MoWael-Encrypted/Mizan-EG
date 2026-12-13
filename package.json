@@ -21,6 +21,7 @@
     "provision:roles": "tsx scripts/provision-roles.ts",
     "evaluate": "tsx scripts/evaluate.ts",
     "refresh:stats": "tsx scripts/refresh-stats.ts",
+    "migrate:data": "tsx scripts/migrate-data.ts",
     "api:serve": "tsx scripts/api-server.ts"
   },
   "dependencies": {

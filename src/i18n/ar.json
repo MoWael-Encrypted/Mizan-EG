@@ -574,6 +574,8 @@
     "askingDiscountLabel": "معامل خصم سعر العرض (0-1)",
     "installmentRateLabel": "معدل خصم التقسيط السنوي",
     "unconfirmedRate": "غير مؤكد (اتركه فارغاً لحين الاعتماد)",
+    "installmentRateSourceLabel": "مصدر معدل التقسيط (يؤكده الفريق)",
+    "installmentRateDateLabel": "تاريخ تأكيد معدل التقسيط",
     "outlierThresholdLabel": "نسبة تنبيه القيم الشاذة (%)",
     "radarThresholdLabel": "نسبة تنبيه رادار السوق (%)",
     "enablePoi": "تفعيل تخزين مسافات نقاط الاهتمام (OSM proxy) عند التقييم",

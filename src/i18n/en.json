@@ -574,6 +574,8 @@
     "askingDiscountLabel": "Asking discount factor (0-1)",
     "installmentRateLabel": "Installment discount rate (annual)",
     "unconfirmedRate": "Unconfirmed (leave empty if not confirmed)",
+    "installmentRateSourceLabel": "Installment rate source (team to confirm)",
+    "installmentRateDateLabel": "Installment rate confirmation date",
     "outlierThresholdLabel": "Outlier flag threshold (%)",
     "radarThresholdLabel": "Market radar alert threshold (%)",
     "enablePoi": "Enable OSM proxy POI distance caching on new valuations",

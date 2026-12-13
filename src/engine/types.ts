@@ -73,6 +73,7 @@ export type SourceType = 'transaction' | 'auction' | 'official' | 'ad' | 'intern
 export type CollectionMethod = 'manual' | 'automated' | 'licensed' | 'field' | 'synthetic'
 export type PaymentType = 'cash' | 'installment'
 export type CoordinateAccuracy = 'exact' | 'street' | 'district' | 'governorate'
+export type ListingStatus = 'available' | 'sold' | 'rented' | 'withdrawn' | 'unknown'
 export type FactorKey = (typeof factorKeys)[number]
 export type PropertyAttributes = Record<string, string>
 
@@ -100,6 +101,7 @@ export interface ComparableListing {
   zoneId?: string
   buildingKey?: string
   price: number
+  currency?: 'EGP'
   priceType: PriceType
   rentPeriod?: 'monthly' | 'yearly'
   paymentType: PaymentType
@@ -110,14 +112,18 @@ export interface ComparableListing {
   totalContractPrice?: number
   pvPrice?: number
   area: number
+  areaUnit?: 'm2' | 'feddan' | 'qirat'
+  status?: ListingStatus
   rooms?: number
   areaBasis?: 'land' | 'built'
   lat: number
   lng: number
   observedAt: Date
+  transactionDate?: Date | null
   sourceType: SourceType
   sourceName: string
   sourceUrl: string
+  dedupKey?: string
   collectionMethod: CollectionMethod
   sourceTermsChecked: boolean
   isSynthetic: boolean

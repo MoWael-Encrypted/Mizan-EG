@@ -31,6 +31,8 @@ export function AdminPage() {
   const [zoneStats, setZoneStats] = useState<ZoneStatRecord[]>([])
   const [askingDiscount, setAskingDiscount] = useState('0.93')
   const [installmentRate, setInstallmentRate] = useState('')
+  const [installmentRateSource, setInstallmentRateSource] = useState('team to confirm')
+  const [installmentRateConfirmedAt, setInstallmentRateConfirmedAt] = useState('')
   const [outlierThreshold, setOutlierThreshold] = useState('25')
   const [radarThreshold, setRadarThreshold] = useState('10')
   const [poiEnabled, setPoiEnabled] = useState(false)
@@ -62,6 +64,8 @@ export function AdminPage() {
             ? String(cfg.installmentDiscountRateAnnual)
             : '',
         )
+        setInstallmentRateSource(cfg.installmentDiscountRateSource)
+        setInstallmentRateConfirmedAt(cfg.installmentDiscountRateConfirmedAt?.toISOString().slice(0, 10) ?? '')
         setOutlierThreshold(String(cfg.outlierThresholdPercent))
         setRadarThreshold(String(cfg.radarThresholdPercent))
         setPoiEnabled(cfg.poiEnrichmentEnabled)
@@ -114,6 +118,8 @@ export function AdminPage() {
       await saveAdminConfig({
         askingDiscount: asking,
         installmentDiscountRateAnnual: rate,
+        installmentDiscountRateSource: installmentRateSource.trim() || 'team to confirm',
+        installmentDiscountRateConfirmedAt: installmentRateConfirmedAt ? new Date(`${installmentRateConfirmedAt}T00:00:00.000Z`) : null,
         outlierThresholdPercent: Number.isFinite(outlier) ? outlier : 25,
         radarThresholdPercent: Number.isFinite(radar) ? radar : 10,
         poiEnrichmentEnabled: poiEnabled,
@@ -186,6 +192,14 @@ export function AdminPage() {
                 value={askingDiscount}
                 onChange={(event) => setAskingDiscount(event.target.value)}
               />
+            </label>
+            <label className="field">
+              <span>{t('admin.installmentRateSourceLabel')}</span>
+              <input value={installmentRateSource} onChange={(event) => setInstallmentRateSource(event.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('admin.installmentRateDateLabel')}</span>
+              <input type="date" value={installmentRateConfirmedAt} onChange={(event) => setInstallmentRateConfirmedAt(event.target.value)} />
             </label>
             <label className="field">
               <span>{t('admin.installmentRateLabel')}</span>

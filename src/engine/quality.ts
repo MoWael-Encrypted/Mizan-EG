@@ -14,6 +14,7 @@ export type QualityFlag =
   | 'implausible_rent'
   | 'installment_unknown_terms'
   | 'terms_unchecked'
+  | 'personal_data'
 
 export interface QualityEvaluation {
   accepted: boolean
@@ -53,6 +54,24 @@ export function isValidEgyptCoordinate(lat: number, lng: number): boolean {
   )
 }
 
+export function coordinateWeight(coordAccuracy: ComparableListing['coordAccuracy']): number {
+  return coordAccuracy === 'district' || coordAccuracy === 'governorate' ? 0.5 : 1
+}
+
+export function isDuplicateWithin30Days(current: Date, previous: Date): boolean {
+  return Math.abs(current.getTime() - previous.getTime()) <= thirtyDaysMs
+}
+
+export function isOutsideThreeIqr(value: number, referenceValues: number[]): boolean {
+  if (referenceValues.length < 4) return false
+  const sorted = [...referenceValues].sort((a, b) => a - b)
+  const percentile = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))] ?? 0
+  const q1 = percentile(0.25)
+  const q3 = percentile(0.75)
+  const iqr = q3 - q1
+  return value < q1 - 3 * iqr || value > q3 + 3 * iqr
+}
+
 export function evaluateListingQuality(
   listing: Partial<ComparableListing> & {
     type?: PropertyType
@@ -70,6 +89,7 @@ export function evaluateListingQuality(
     now?: Date
     seenDedupDates?: Map<string, Date>
     installmentDiscountRateAnnual?: number | null
+    zonePricePerUnit?: number[]
   } = {},
 ): QualityEvaluation {
   const now = options.now ?? new Date()
@@ -126,13 +146,23 @@ export function evaluateListingQuality(
   if (listing.deal === 'rent') {
     if (!listing.rentPeriod) {
       flags.push('implausible_rent')
-    } else if (listing.priceType === 'asking' && typeof listing.price === 'number') {
+    } else if (typeof listing.price === 'number') {
       const monthlyEquivalent =
         listing.rentPeriod === 'yearly' ? listing.price / 12 : listing.price
       if (monthlyEquivalent < 1000) {
         flags.push('implausible_rent')
       }
     }
+  }
+
+  if (
+    typeof listing.price === 'number' &&
+    typeof listing.area === 'number' &&
+    listing.area > 0 &&
+    options.zonePricePerUnit &&
+    isOutsideThreeIqr(listing.price / listing.area, options.zonePricePerUnit)
+  ) {
+    flags.push('implausible')
   }
 
   if (listing.paymentType === 'installment') {
@@ -167,7 +197,7 @@ export function evaluateListingQuality(
     const previousDate = options.seenDedupDates.get(dedupKey)
     if (
       previousDate &&
-      Math.abs(listing.observedAt.getTime() - previousDate.getTime()) <= thirtyDaysMs
+      isDuplicateWithin30Days(listing.observedAt, previousDate)
     ) {
       flags.push('duplicate')
     } else if (!previousDate) {

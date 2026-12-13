@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { aggregateBuildingStats, filterPublishableBuildings } from './buildingStats'
-import { evaluateBatchQuality, evaluateListingQuality } from './quality'
+import {
+  coordinateWeight,
+  evaluateBatchQuality,
+  evaluateListingQuality,
+  isDuplicateWithin30Days,
+  isOutsideThreeIqr,
+} from './quality'
 import type { ComparableListing } from './types'
 
 const now = new Date('2026-12-11T00:00:00.000Z')
@@ -64,6 +70,23 @@ describe('data quality rules', () => {
     )
     expect(evaluation.accepted).toBe(true)
     expect(evaluation.flags).toContain('approx_location')
+    expect(coordinateWeight('district')).toBe(0.5)
+  })
+
+  it('flags incomplete records', () => expect(evaluateListingQuality(makeListing({ area: 0 }), { now }).flags).toContain('incomplete'))
+  it('flags missing locations', () => expect(evaluateListingQuality(makeListing({ lat: 40 }), { now }).flags).toContain('no_location'))
+  it('flags stale records after twelve months', () => expect(evaluateListingQuality(makeListing({ observedAt: new Date('2024-01-01') }), { now }).flags).toContain('stale'))
+  it('flags rent without a period and implausibly low rent', () => {
+    expect(evaluateListingQuality(makeListing({ deal: 'rent', rentPeriod: undefined }), { now }).flags).toContain('implausible_rent')
+    expect(evaluateListingQuality(makeListing({ deal: 'rent', rentPeriod: 'monthly', price: 500 }), { now }).flags).toContain('implausible_rent')
+  })
+  it('flags price per square metre outside three IQRs for the zone', () => {
+    expect(evaluateListingQuality(makeListing({ price: 4_000_000 }), { now, zonePricePerUnit: [18_000, 19_000, 19_500, 20_000, 20_500, 21_000, 22_000] }).flags).toContain('implausible')
+    expect(isOutsideThreeIqr(20_000, [18_000, 19_000, 19_500, 20_000, 20_500, 21_000, 22_000])).toBe(false)
+  })
+  it('defines the duplicate window as thirty days', () => {
+    expect(isDuplicateWithin30Days(new Date('2026-01-31'), new Date('2026-01-01'))).toBe(true)
+    expect(isDuplicateWithin30Days(new Date('2026-02-01'), new Date('2026-01-01'))).toBe(false)
   })
 })
 

@@ -20,6 +20,7 @@ import {
   type ComparableListing,
 } from '../engine/types'
 import { db } from '../lib/firebase'
+import { areaUnitValues, listingStatusValues } from '../engine/dataDictionary'
 
 const listingSchema = z.object({
   type: z.enum(propertyTypes),
@@ -29,24 +30,32 @@ const listingSchema = z.object({
   zoneId: z.string().optional(),
   buildingKey: z.string().optional(),
   price: z.number().positive(),
+  currency: z.literal('EGP'),
   priceType: z.enum(['asking', 'transaction', 'auction', 'official']),
   rentPeriod: z.enum(['monthly', 'yearly']).optional(),
   paymentType: z.enum(['cash', 'installment']).default('cash'),
   area: z.number().positive(),
+  areaUnit: z.enum(areaUnitValues),
+  status: z.enum(listingStatusValues),
   rooms: z.number().int().positive().optional(),
   areaBasis: z.enum(['land', 'built']).optional(),
   lat: z.number().min(22).max(32),
   lng: z.number().min(24.5).max(37),
   observedAt: z.instanceof(Timestamp),
+  transactionDate: z.instanceof(Timestamp).nullable().optional(),
   sourceType: z.enum(['transaction', 'auction', 'official', 'ad', 'internal']),
   sourceName: z.string().min(1),
   sourceUrl: z.string().min(1),
+  dedupKey: z.string().min(1),
   collectionMethod: z.enum(['manual', 'automated', 'licensed', 'field', 'synthetic']),
   sourceTermsChecked: z.boolean(),
   isSynthetic: z.boolean(),
   coordAccuracy: z.enum(['exact', 'street', 'district', 'governorate']),
   qualityFlags: z.array(z.string()).default([]),
   attributes: z.record(z.string(), z.string()).default({}),
+}).superRefine((value, context) => {
+  if (value.deal === 'rent' && !value.rentPeriod) context.addIssue({ code: 'custom', path: ['rentPeriod'], message: 'Rent listings require rentPeriod.' })
+  if (!value.sourceTermsChecked) context.addIssue({ code: 'custom', path: ['sourceTermsChecked'], message: 'Unchecked source terms cannot enter production.' })
 })
 
 const zoneStatSchema = z.object({
@@ -62,6 +71,8 @@ const zoneStatSchema = z.object({
 export interface AdminConfigRecord {
   askingDiscount: number
   installmentDiscountRateAnnual: number | null
+  installmentDiscountRateSource: string
+  installmentDiscountRateConfirmedAt: Date | null
   outlierThresholdPercent: number
   radarThresholdPercent: number
   poiEnrichmentEnabled: boolean
@@ -81,6 +92,7 @@ export async function loadMarketListingsForBatch(
       ...parsed.data,
       id: listingDoc.id,
       observedAt: parsed.data.observedAt.toDate(),
+      transactionDate: parsed.data.transactionDate?.toDate() ?? null,
     })
   }
   return items
@@ -118,6 +130,10 @@ export async function loadAdminConfig(): Promise<AdminConfigRecord> {
       typeof data.installmentDiscountRateAnnual === 'number'
         ? data.installmentDiscountRateAnnual
         : null,
+    installmentDiscountRateSource:
+      typeof data.installmentDiscountRateSource === 'string' ? data.installmentDiscountRateSource : 'team to confirm',
+    installmentDiscountRateConfirmedAt:
+      data.installmentDiscountRateConfirmedAt instanceof Timestamp ? data.installmentDiscountRateConfirmedAt.toDate() : null,
     outlierThresholdPercent:
       typeof data.outlierThresholdPercent === 'number' ? data.outlierThresholdPercent : 25,
     radarThresholdPercent:
@@ -133,6 +149,8 @@ export async function loadAdminConfig(): Promise<AdminConfigRecord> {
 export async function saveAdminConfig(config: {
   askingDiscount: number
   installmentDiscountRateAnnual: number | null
+  installmentDiscountRateSource: string
+  installmentDiscountRateConfirmedAt: Date | null
   outlierThresholdPercent: number
   radarThresholdPercent: number
   poiEnrichmentEnabled: boolean
@@ -140,6 +158,10 @@ export async function saveAdminConfig(config: {
   await updateDoc(doc(db, 'config', 'coefficients'), {
     askingDiscount: config.askingDiscount,
     installmentDiscountRateAnnual: config.installmentDiscountRateAnnual,
+    installmentDiscountRateSource: config.installmentDiscountRateSource,
+    installmentDiscountRateConfirmedAt: config.installmentDiscountRateConfirmedAt
+      ? Timestamp.fromDate(config.installmentDiscountRateConfirmedAt)
+      : null,
     outlierThresholdPercent: config.outlierThresholdPercent,
     radarThresholdPercent: config.radarThresholdPercent,
     poiEnrichmentEnabled: config.poiEnrichmentEnabled,
