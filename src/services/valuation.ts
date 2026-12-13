@@ -5,10 +5,13 @@ import {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
+  startAfter,
   where,
   writeBatch,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore'
 import { geohashQueryBounds } from 'geofire-common'
 import { z } from 'zod'
@@ -221,7 +224,10 @@ async function loadZones(): Promise<ZoneBoundary[]> {
   )
 }
 
-async function loadListings(subject: SubjectProperty, listingsPerQuery: number): Promise<{
+// The engine only compares listings with the same type, usage and building type, so
+// filter on those in the query and read every match, one page at a time: stopping
+// after the first page would drop comparables.
+export async function loadListings(subject: SubjectProperty, listingsPerQuery: number): Promise<{
   listings: ComparableListing[]
   cellsRead: number
   cacheHits: number
@@ -233,27 +239,39 @@ async function loadListings(subject: SubjectProperty, listingsPerQuery: number):
   let cacheHits = 0
 
   for (const [start, end] of bounds) {
-    const cacheKey = `listings:${start}:${end}:${listingsPerQuery}`
+    const cacheKey = `listings:${subject.type}:${subject.usage}:${subject.buildingType}:${start}:${end}`
     const cached = await getOrLoadCell(cacheKey, async () => {
-      cellsRead += 1
-      const snapshot = await getDocs(
-        query(
-          listingCollection,
-          where('geohash', '>=', start),
-          where('geohash', '<=', end),
-          limit(listingsPerQuery),
-        ),
-      )
-      return snapshot.docs.map((listingDocument) => {
-        const parsed = listingSchema.parse(listingDocument.data())
-        return {
-          ...parsed,
-          id: listingDocument.id,
-          observedAt: parsed.observedAt.toDate(),
-          transactionDate: parsed.transactionDate?.toDate() ?? null,
-          attributes: parsed.attributes,
+      const listings: ComparableListing[] = []
+      let cursor: QueryDocumentSnapshot | undefined
+      do {
+        // Each page is counted as one cell read for the daily usage estimate.
+        cellsRead += 1
+        const snapshot = await getDocs(
+          query(
+            listingCollection,
+            where('type', '==', subject.type),
+            where('usage', '==', subject.usage),
+            where('buildingType', '==', subject.buildingType),
+            where('geohash', '>=', start),
+            where('geohash', '<=', end),
+            orderBy('geohash'),
+            ...(cursor ? [startAfter(cursor)] : []),
+            limit(listingsPerQuery),
+          ),
+        )
+        for (const listingDocument of snapshot.docs) {
+          const parsed = listingSchema.parse(listingDocument.data())
+          listings.push({
+            ...parsed,
+            id: listingDocument.id,
+            observedAt: parsed.observedAt.toDate(),
+            transactionDate: parsed.transactionDate?.toDate() ?? null,
+            attributes: parsed.attributes,
+          })
         }
-      })
+        cursor = snapshot.docs.length === listingsPerQuery ? snapshot.docs.at(-1) : undefined
+      } while (cursor)
+      return listings
     })
     if (cached.fromCache) cacheHits += 1
     for (const listing of cached.value) {

@@ -1,7 +1,9 @@
-import type { Firestore, Query } from 'firebase-admin/firestore'
+import type { Firestore, Query, QueryDocumentSnapshot } from 'firebase-admin/firestore'
 import { geohashQueryBounds } from 'geofire-common'
 import type { ComparableListing, EngineConfig } from '../engine/types'
-import type { ApiDataStore, ApiKeyRecord, ZonePriceRecord } from './v1Handler'
+import type { ApiDataStore, ApiKeyRecord, ListingFilter, ZonePriceRecord } from './v1Handler'
+
+const listingPageSize = 500
 
 function pointInRing(lat: number, lng: number, ring: number[][]): boolean {
   let inside = false
@@ -68,19 +70,28 @@ export function createFirestoreApiStore(db: Firestore): ApiDataStore {
       lat: number,
       lng: number,
       radiusMeters: number,
+      filter: ListingFilter,
     ): Promise<ComparableListing[]> {
       const bounds = geohashQueryBounds([lat, lng], radiusMeters)
       const found = new Map<string, ComparableListing>()
       for (const [start, end] of bounds) {
-        const remaining = 500 - found.size
-        if (remaining <= 0) break
-        const snap = await db
+        const matching = db
           .collection('listings')
+          .where('type', '==', filter.type)
+          .where('usage', '==', filter.usage)
+          .where('buildingType', '==', filter.buildingType)
           .where('geohash', '>=', start)
           .where('geohash', '<=', end)
-          .limit(remaining)
-          .get()
-        for (const docSnap of snap.docs) {
+          .orderBy('geohash')
+          .limit(listingPageSize)
+        const documents: QueryDocumentSnapshot[] = []
+        let page = await matching.get()
+        documents.push(...page.docs)
+        while (page.docs.length === listingPageSize) {
+          page = await matching.startAfter(page.docs[page.docs.length - 1]).get()
+          documents.push(...page.docs)
+        }
+        for (const docSnap of documents) {
           const data = docSnap.data()
           if (!data.observedAt || typeof data.price !== 'number' || typeof data.area !== 'number') {
             continue
