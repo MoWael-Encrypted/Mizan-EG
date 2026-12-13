@@ -2,7 +2,7 @@
 Hackathon track RE-01: Real Estate Valuation and Price Analysis (Egypt)
 
 ## 0. Instructions for the coding agent
-- Build **one stage at a time** (section 9). A stage is done only when its acceptance criteria pass, `npm run build` succeeds and tests pass. Competition Phase 1 and Phase 2 are separate deliverables described in section 14.
+- Build **one stage at a time** (section 9). A stage is done only when its acceptance criteria pass, `npm run build` succeeds and tests pass. These build stages are named **Stages S0-S5**; Competition Phase 1 and Phase 2 are separate deliverables described in section 14.
 - The UI is **bilingual: Arabic (primary, default) and English**, using `react-i18next`. A language switcher is on every screen, including login and verify, and the choice is remembered. Switching sets `lang` and `dir` (`ar` = RTL, `en` = LTR) without reload.
 - No hardcoded UI text. Strings live in `src/i18n/ar.json` and `src/i18n/en.json` with identical keys (add a test for this). Use CSS logical properties (`ms-`, `me-`, `start`, `end`) so both directions work.
 - Code, identifiers and comments are in English.
@@ -56,15 +56,16 @@ Target entities named by the organizers are the Real Estate Tax Authority (مص�
 | All property types | Section 4 (types), F1 |
 | Market and rental values together | F2 calculates independent sale and rent estimates for every submission |
 | Rent values | A1: annual and monthly rental values, with gross yield shown as indicative only |
-| No citizen-facing price index | F22 removed; `/verify/:token` is the only public page |
+| No citizen-facing price index | `/verify/:token` is the only public page |
 
 ## 3. Stack
 - React + TypeScript + Vite, Tailwind CSS, React Router
 - TanStack Query, React Hook Form + Zod
 - React Leaflet + OpenStreetMap (keep attribution visible), `geofire-common` for geohash queries
 - Recharts for charts
-- Firebase: Hosting, Firestore, Authentication, **Firebase AI Logic** (Gemini) for AI features, with App Check. Model name comes from config.
-- Cloud Functions only for the external API (Stage S5, needs the Blaze plan)
+- Firebase: Hosting, Firestore, Authentication, **Firebase AI Logic with the Gemini Developer API provider** for AI features, with App Check. Model name comes from config.
+- The main project `mizan-eg` remains on the Spark plan. Do not deploy Cloud Functions, Cloud Storage, or phone/SMS authentication to it.
+- The external API runs as a local Node service by default (`npm run api`); a separate Blaze project or a free host/tunnel is an explicit, separately approved option only.
 - Do not use Cloud Storage. Photos are sent to the model and not stored.
 - Vitest, Firebase Emulator Suite
 - No secret keys in client code.
@@ -97,16 +98,16 @@ Browser (React SPA, Arabic/English)
   |-- Firebase Hosting ............ static files
   |-- Firebase Auth .............. sign-in, Custom Claims (role, entity)
   |-- Firestore .................. listings, zones, zoneStats, buildingStats, poi, valuations, audit, config
-  |-- Firebase AI Logic (Gemini) . photo, ad extraction, chat (App Check enforced)
+  |-- Firebase AI Logic (Gemini Developer API) . optional extraction and explanation (App Check enforced)
   |-- OpenStreetMap tiles ........ map background
 
-Cloud Functions (Blaze, Stage S5 and F18 only)
-  |-- REST API /v1/* (API key per entity)
-  |-- Scheduled job: zoneStats refresh, stale-zone flags
+Local Node service (Stage S5, default)
+  |-- REST API /v1/* (API key per entity, Admin SDK)
+  |-- Local admin script: zoneStats/buildingStats refresh and stale-zone flags
 
 Shared package: src/engine (pure TypeScript)
   |-- used by the browser (live preview)
-  |-- used by Cloud Functions (API and scheduled jobs)
+  |-- used by the local API service and local admin scripts
   Same code, same unit tests. Engine version stored on every valuation.
 ```
 
@@ -131,9 +132,11 @@ Shared package: src/engine (pure TypeScript)
 8. On approval, a `verifications/{token}` document is created for the QR page.
 
 ### Firestore budget (reads and writes)
-- Valuation: about 200 reads for listings, plus 1 to 3 writes.
+- Valuation: at most `config/limits.listingsPerQuery` candidates per geohash cell (default 120), plus 1 to 3 writes; sale and rent are fetched together.
 - Map page: one read per visible zone (`zoneStats`), never listings.
 - Dashboard: limited queries with `limit(20)`.
+- No `onSnapshot` on lists or listings. Enable persistent Firestore local cache, and cache candidate listings per geohash cell in memory and IndexedDB for 24 hours.
+- Increment `usage/{yyyy-mm-dd}` once per valuation/import with an estimated read count. Above 80% of the 50,000 daily Spark read budget, show a warning and block heavy actions.
 - Every list query has a `limit` and an index in `firestore.indexes.json`.
 
 ### Indexes (minimum)
@@ -143,9 +146,9 @@ Shared package: src/engine (pure TypeScript)
 - `buildingStats`: `buildingKey` + `usage` + `deal` + `month`
 
 ### Environments
-- **Local:** Firebase Emulator Suite, seed script runs on start.
-- **Staging:** separate Firebase project, same rules, used for the demo rehearsal.
-- **Production:** the demo project. Only tagged releases are deployed.
+- **Local development:** localhost against `mizan-eg` by default; `VITE_USE_EMULATOR=true` switches to the Firebase Emulator Suite for tests, evaluation and seed experiments.
+- **Hosted showcase:** Firebase Hosting only, using the same project and synthetic/demo accounts/data. Deploy with `firebase deploy --only hosting`.
+- **Production-like use:** no claim of production readiness without approved accounts, App Check, data governance and a separately reviewed operational plan.
 
 ### Failure modes
 | Failure | Behaviour |
@@ -168,7 +171,7 @@ Shared package: src/engine (pure TypeScript)
 
 ### Security layers
 - Firestore Security Rules (deny by default, with tests)
-- Firebase App Check on Firestore, Functions and AI Logic
+- Firebase App Check on Firestore and AI Logic. Register a localhost debug token and use the production provider on Hosting; do not disable enforcement.
 - Custom Claims for roles
 - API keys hashed in Firestore. The raw key is shown once
 - Input validated with Zod on both client and server
@@ -193,7 +196,7 @@ Shared package: src/engine (pure TypeScript)
 | F15 | Ask the market | Chat in Arabic or English. AI converts the question to a typed filter, the app queries Firestore and computes the numbers. AI never produces a price itself |
 | F16 | What-if | Change finishing, usage or metro proximity and compare with the original. Labelled as scenario, not forecast |
 | F17 | External API | `POST /v1/valuations` returns both values and reasons; `GET /v1/zones/prices`. Required competition Phase 2 deliverable |
-| F18 | Scheduled data refresh | Recompute `zoneStats` on a schedule and flag stale zones. Scheduled Cloud Function on Blaze, or a manual admin script in development |
+| F18 | Data refresh | Recompute `zoneStats` and `buildingStats` and flag stale zones with the local admin script `npm run refresh:stats`. A hosted scheduled version is out of scope for the Spark main project |
 | F24 | Building-level price map | Show homogeneous-zone polygons by default and building markers from zoom 16, coloured by price per m². Show a building only with at least 3 valid records |
 | F25 | Location enrichment | Optional: compute distances to OpenStreetMap points of interest at import and cache them in `poi` |
 | F26 | Accuracy evaluation | Batch valuation, leave-one-out evaluation, coverage and accuracy metrics by property type and deal |
@@ -401,8 +404,13 @@ Income cross-check is secondary only: `annualRent / capRate`, with one admin-con
 | `valuations/{id}/audit/{id}` | action, by, at, before, after (append only) |
 | `verifications/{token}` | status, date and value only on the public page; no public valuation tool |
 | `config/{doc}` | coefficients, thresholds, `installmentDiscountRateAnnual` (TODO: confirm value/source/date), and per-type cap rates (TODO: expert confirmation) |
+| `usage/{yyyy-mm-dd}` | estimated reads, valuations, imports, updatedAt; admin-only operational counter |
+| `aiRuns/{id}` | task, promptVersion, model, status, inputKind, inputHash, output, confirmed, by, entity, latencyMs, at; never raw personal data/files |
+| `aiUsage/{yyyy-mm-dd}` | per-user and project-wide AI call counters and configured limits |
+| `insights/{yyyy-mm-dd}` | one generated dashboard insight set per entity/day, with source links and generated date |
+| `importTemplates/{id}` | confirmed spreadsheet column mapping per source |
 
-**Security rules:** deny by default. Users cannot set their own role. `entity` is stored on users and valuations; valuations are visible only inside their entity. Market data and zone statistics are shared across entities. Only `expert` can approve or override. Approved valuations and audit entries are immutable. `verifications` allows `get` by token only, never `list` or writes; public output is status, date and value only. Whether government sign-in is required for verification remains an open decision. Write tests for the rules.
+**Security rules:** deny by default. Users cannot set their own role. `entity` is stored on users and valuations; valuations are visible only inside their entity. Market data and zone statistics are shared across entities. Only `expert` can approve or override. Approved valuations and audit entries are immutable. `verifications` allows `get` by token only, never `list` or writes; public output is status, date and value only. Users may write only their own `aiRuns`; admins may read aggregate AI/usage counters. `usage`, `aiUsage` and `insights` are admin/service-script controlled. Whether government sign-in is required for verification remains an open decision. Write tests for the rules.
 
 **Cost:** precompute `zoneStats` with an admin script. The map must not read all listings.
 
@@ -435,6 +443,17 @@ Income cross-check is secondary only: `annualRent / capRate`, with one admin-con
 - Report export through print CSS in the selected language, so Arabic renders correctly
 - AI output is validated with Zod and always confirmed by the user before saving
 - If AI is unavailable, manual entry still works
+- Main-project free-tier constraints: Spark only; no Functions, Storage or phone auth; all AI features have manual/template fallbacks; HTTP 429 retries once then degrade.
+- Local run is primary. `.env.example` documents Firebase web config and `VITE_USE_EMULATOR`; `.env*` and service-account keys are never committed.
+- Lists use bounded one-off reads, persistent cache and per-cell cache. `config/limits.listingsPerQuery` defaults to 120.
+- AI sends only public/synthetic data in free testing, never personal data; identical requests use a per-user IndexedDB result cache and cached results are labelled.
+
+## 8.4 AI layer and free-tier operation
+- `src/ai/` owns `aiClient`, Zod response schemas, versioned prompts, input guards, token substitution and language-aware formatting. Every prompt treats delimited input as untrusted data and requests structured JSON.
+- The engine remains the only source of prices, comparables, approvals and numeric facts. AI suggestions are stored separately from confirmed values and require human confirmation.
+- AI calls write `aiRuns`, enforce `config/ai.enabled`, per-entity switches, `config/ai.limits`, `aiUsage`, one in-flight call per user/task, and a single retry for 429/timeout before fallback.
+- Smart import supports text/image/PDF and spreadsheet mapping; case briefs use token-only numbers with deterministic fallback; Ask the market uses typed queries and code-generated answers without AI wording; insights are generated once per entity/day.
+- With AI disabled or quota exhausted, every screen remains usable and visibly reports manual mode.
 
 ## 8.1 Edge cases
 - Property without coordinates: no calculation. Ask the user to place a pin on the map.
@@ -469,12 +488,12 @@ Income cross-check is secondary only: `annualRent / capRate`, with one admin-con
 ## 9. Build stages
 | Stage | Scope | Acceptance criteria |
 |---|---|---|
-| S0 Setup | Project, i18n, Firebase config, emulators, auth, roles, rules, seed script. At least 150 synthetic listings per type per area, covering sale and rent, across 5th Settlement and 6 October and a 12-month period | Each role logs in and sees only its screens. Rules tests pass. Language changes all text and direction. Every synthetic record is labelled |
+| S0 Setup | Project, i18n, Firebase config, localhost/live-project mode, emulator switch, persistent cache, App Check debug-token instructions, auth, roles, rules, seed script. At least 150 synthetic listings per type per area, covering sale and rent, across 5th Settlement and 6 October and a 12-month period | Each role logs in and sees only its screens. Rules tests pass. Language changes all text and direction. Every synthetic record is labelled. No Functions/Storage/phone auth is deployed to `mizan-eg` |
 | S1 Core | F1–F3, F6; A1 dual estimates; A3 homogeneous zones; A4 fallback/reasons; A5 installment PV; A6 core factors; A7 all six property types; A8 source policy | One form submission calculates independent market and rental estimates; one-sided `insufficient_data` does not suppress the other. All six types use their type-specific attributes and comparison units. Zone-specific prices, fallback levels/reasons and PV tests pass |
 | S2 Committee and map | F4, F5, F7, F24; A2 building map; A10 methodology; A12 mock adapters | Committee and zone/building map acceptance passes. Building markers require at least 3 valid records. Methodology and simulated integrations are labelled |
-| S3 Government value | F8–F11, F18, F25–F26; A9 evaluation, A14 impact, A6 trends/POI | Batch and leave-one-out evaluation reports metrics and coverage by type/deal. Synthetic results are labelled. Impact assumptions and ranges are documented. POI is cached when enabled |
-| S4 AI and field | F12–F16; A13 offline PWA after S2 | Pasted ad is confirmed before save. PWA queues drafts offline and syncs on reconnect; last write wins for drafts, approved valuations never change |
-| S5 API and operations | F17 and remaining integrations/operations | `POST /v1/valuations` returns both values and reasons; `GET /v1/zones/prices` works; API key required; OpenAPI documented |
+| S3 Government value | F8–F11, F18, F25–F26; A9 evaluation, A14 impact, A6 trends/POI; local stats refresh | Batch and leave-one-out evaluation reports metrics and coverage by type/deal. Synthetic results are labelled. Impact assumptions and ranges are documented. POI is cached when enabled. `npm run refresh:stats` works locally |
+| S4 AI and field | Shared AI layer; F12–F16; A13 offline PWA after S2 | Structured output, guards, `aiRuns`, kill switch, limits, caches and fallbacks pass. Pasted ad is confirmed before save. PWA queues drafts offline and syncs on reconnect; last write wins for drafts, approved valuations never change |
+| S5 API and operations | F17 and remaining integrations/operations | Local `npm run api` exposes `POST /v1/valuations` and `GET /v1/zones/prices`; API key required; OpenAPI documented. No Firebase Function is required by the main project |
 
 **Competition Phase 2 cut line:** S0–S2, then F17 (`POST /v1/valuations` returning both values and reasons, and `GET /v1/zones/prices`), F9, F14, A9 and the methodology page. Everything else is optional.
 
@@ -489,6 +508,7 @@ Every listing records `collectionMethod` (`manual`, `automated`, `licensed`, `fi
 3. Expert excludes a comparable, approves, prints the report, scans the QR
 4. Show the zone price map and building markers at zoom 16
 5. Upload state assets and show the biggest rent gaps
+6. Use the describe-the-property box, review an AI case brief, ask the market in Arabic, and show the AI acceptance/quota panel
 
 **Fallback:** if the AI or the network fails, run the same demo from the cached seed data.
 
@@ -509,7 +529,7 @@ Build these only after the competition cut line is complete and tested. They are
 - **F21 Excel export:** valuation results and comparables as XLSX.
 - **F23 Status notifications:** notify the officer when an expert approves or rejects a valuation.
 
-F22 is deleted. There is no citizen-facing price index or valuation tool; `/verify/:token` is the only public page and exposes status, date and value only.
+There is no citizen-facing price index or valuation tool; `/verify/:token` is the only public page and exposes status, date and value only. F24 and F25 remain optional after the required map/data foundations, with F25 executed by an offline seed/import script only.
 
 ## 14. Competition deliverables and impact
 **Competition Phase 1** is a technical proposal and solution concept only. It covers the problem, solution, architecture, methodology (A10), data plan (A8), validation plan (A9), impact assessment (A14), risks and roadmap. The submission date is an open decision.
@@ -522,7 +542,7 @@ Add batch valuation through file upload (reuse F8) and an API call; both return 
 
 ## 15. Open decisions and integration simulations
 1. Competition Phase 1 submission date.
-2. Whether the team can enable the Firebase Blaze plan. Decide at S0. If not, use a small Node service on a free host with Firestore through the Admin SDK.
+2. Whether competition organizers accept a local or tunnelled API demonstration. The main `mizan-eg` project must remain Spark; any Blaze project is separate.
 3. Installment discount rate, per-type cap rates and default coefficients: confirm with a valuation expert; store the rate source/date and do not invent values.
 4. Whether `/verify/:token` requires government sign-in.
 5. Additional areas with real, permitted data beyond the two seeded areas.
