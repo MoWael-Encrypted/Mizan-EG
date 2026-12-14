@@ -618,5 +618,13 @@
     "notApplicable": "Not applicable",
     "yes": "Available",
     "no": "Not available"
+  },
+  "model": {
+    "title": "AI model estimate",
+    "experimental": "Experimental",
+    "difference": "{{value}} against the comparables value",
+    "error": "Typical error in tests: {{low}}% to {{high}}%",
+    "note": "A model trained on {{rows}} listed asking prices, mostly scraped public listings. A second opinion only: it does not change the official value.",
+    "notCovered": "The model has not seen enough listings of this type, size and area to give an estimate."
   }
 }

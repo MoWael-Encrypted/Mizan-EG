@@ -2375,3 +2375,9 @@ a {
 .describe-actions button:disabled { opacity: 0.55; cursor: default; }
 .describe-result { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.75rem; }
 .describe-result span { padding: 0.25rem 0.7rem; border-radius: 999px; background: #fff; border: 1px solid var(--accent); font-size: 0.9rem; }
+
+.model-panel dd small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}

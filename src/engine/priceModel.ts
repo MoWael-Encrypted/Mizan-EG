@@ -16,6 +16,15 @@ export interface PriceModel {
   trees: PriceTree[]
 }
 
+/** Keyed by "deal:type". */
+export type ModelCoverage = Record<
+  string,
+  { rows: number; minArea: number; maxArea: number; places: number[][] } | undefined
+>
+
+const minRows = 30
+const maxDistanceKm = 5
+
 export interface PriceModelInput {
   deal: DealType
   type: PropertyType
@@ -58,4 +67,16 @@ export function predictLog(model: PriceModel, features: number[]): number {
 /** Sale: total price. Rent: monthly rent. */
 export function predictPrice(model: PriceModel, input: PriceModelInput): number {
   return Math.exp(predictLog(model, modelFeatures(model, input))) * input.area
+}
+
+/** False where the model has too little data to be worth showing. */
+export function isCovered(coverage: ModelCoverage, input: PriceModelInput): boolean {
+  const seen = coverage[`${input.deal}:${input.type}`]
+  if (!seen || seen.rows < minRows) return false
+  if (input.area < seen.minArea || input.area > seen.maxArea) return false
+  return seen.places.some(([lat, lng]) => {
+    const north = (lat! - input.lat) * 111
+    const east = (lng! - input.lng) * 111 * Math.cos((input.lat * Math.PI) / 180)
+    return Math.hypot(north, east) <= maxDistanceKm
+  })
 }

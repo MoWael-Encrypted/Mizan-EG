@@ -29,6 +29,7 @@ import {
 import { loadEngineConfig, serializeResult, toSubject } from '../services/valuation'
 import { propertyFormSchema } from '../engine/propertySchema'
 import { ComparableMap } from './ComparableMap'
+import { ModelEstimate } from './ModelEstimate'
 import { QrCodeImage } from './QrCodeImage'
 import { WaterfallChart } from './WaterfallChart'
 
@@ -1030,6 +1031,15 @@ export function ValuationPage() {
           {' · '}
           {t('valuation.indicativeOnly')}
         </p>
+      )}
+
+      {subjectForEngine && engineConfig && (
+        <ModelEstimate
+          subject={subjectForEngine}
+          askingDiscount={engineConfig.askingDiscount}
+          marketValue={displayResult.marketValue.status === 'success' ? displayResult.marketValue.value : null}
+          monthlyRent={displayResult.monthlyRentalValue}
+        />
       )}
 
       <EstimatePanel

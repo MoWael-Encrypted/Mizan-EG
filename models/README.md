@@ -1,6 +1,6 @@
 # Price model
 
-`price-model.json` is written by `scripts/train_model.py`. It is experimental and not used by the app yet.
+`price-model.json` is written by `scripts/train_model.py`. The valuation page shows it as an experimental second opinion; it never changes the engine's value.
 
 Training data:
 - `data/real-estate-import*/listings.csv` (this repository)
