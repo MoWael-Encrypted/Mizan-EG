@@ -104,6 +104,16 @@ def export(model, x):
             "learningRate": model.learning_rate, "trees": trees, "checks": checks}
 
 
+def coverage(data):
+    """What the model has actually seen, so the app can stay silent elsewhere."""
+    result = {}
+    for (deal, kind), group in data.groupby(["deal", "type"]):
+        places = group[["lat", "lng"]].round(4).drop_duplicates().to_numpy().tolist()
+        result[f"{deal}:{kind}"] = {"rows": len(group), "minArea": float(group["area"].min()),
+                                    "maxArea": float(group["area"].max()), "places": places}
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="*", default=DEFAULT_FILES)
@@ -121,7 +131,7 @@ def main():
     }
     model = GradientBoostingRegressor(**SETTINGS).fit(x, y)
     exported = export(model, x)
-    exported.update(trainedAt=dt.date.today().isoformat(), rows=len(data),
+    exported.update(trainedAt=dt.date.today().isoformat(), rows=len(data), coverage=coverage(data),
                     files=[Path(f).as_posix() for f in args.files], evaluation=report)
     Path(args.out).write_text(json.dumps(exported, separators=(",", ":")), encoding="utf-8")
 
