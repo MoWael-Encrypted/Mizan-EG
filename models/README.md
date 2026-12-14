@@ -15,3 +15,5 @@ To rebuild (the download is not kept in this repository; put it in any folder):
 
 All prices are asking prices. Typical (median) error, from `evaluation` in the JSON: about 27% when similar
 places are in the training data, about 33% on locations the model has never seen.
+
+To run the local demo on these real listings instead of the synthetic ones: `npm run dev:real`.
