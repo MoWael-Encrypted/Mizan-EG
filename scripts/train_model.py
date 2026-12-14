@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor
-from sklearn.model_selection import RepeatedKFold
+from sklearn.model_selection import GroupKFold, RepeatedKFold
 
 TYPES = ["residential", "commercial", "administrative", "industrial", "hotel", "land"]
 BUILDINGS = ["apartment", "villa", "townhouse", "duplex", "officeBuilding", "retailUnit", "warehouse",
@@ -61,11 +61,11 @@ def features(data):
     return np.array(rows)
 
 
-def evaluate(data, x, y):
-    """Repeated 5-fold, against the simplest alternative: the median of the same deal and type."""
+def evaluate(data, x, y, splits):
+    """Compares with the simplest alternative: the median of the same deal and type."""
     model_errors, baseline_errors = [], []
     deals = []
-    for train, test in RepeatedKFold(n_splits=5, n_repeats=5, random_state=0).split(x):
+    for train, test in splits:
         model = GradientBoostingRegressor(**SETTINGS).fit(x[train], y[train])
         medians = data.iloc[train].groupby(["deal", "type"])["pricePerM2"].median()
         overall = data.iloc[train].groupby("deal")["pricePerM2"].median()
@@ -112,7 +112,13 @@ def main():
 
     data, total = load(args.files)
     x, y = features(data), np.log(data["pricePerM2"].to_numpy())
-    report = evaluate(data, x, y)
+    places = data["lat"].round(3).astype(str) + "," + data["lng"].round(3).astype(str)
+    report = {
+        # Test listings may sit next to training ones.
+        "randomSplit": evaluate(data, x, y, RepeatedKFold(n_splits=5, n_repeats=5, random_state=0).split(x)),
+        # Whole locations are held out: how it does on a place it has never seen.
+        "newLocations": evaluate(data, x, y, GroupKFold(n_splits=5).split(x, y, places)),
+    }
     model = GradientBoostingRegressor(**SETTINGS).fit(x, y)
     exported = export(model, x)
     exported.update(trainedAt=dt.date.today().isoformat(), rows=len(data),
